@@ -8,11 +8,17 @@ Inspect Hugging Face repositories and local model artifacts for provenance gaps,
 
 Maintained by **Pooja Kiran** ([@poojakira](https://github.com/poojakira)).
 
-Portfolio: [Pooja Kiran Security Engineering Portfolio](https://poojakira.github.io/Pooja_Kiran_Portfolio_Website/).
+Portfolio: [Pooja Kiran — Technical Program Management, Engineering & AI Research](https://poojakira.github.io/Pooja_Kiran_Portfolio_Website/).
 
 [![CI](https://github.com/poojakira/hf-model-provenance-scanner/actions/workflows/ci.yml/badge.svg)](https://github.com/poojakira/hf-model-provenance-scanner/actions/workflows/ci.yml)
 [![Python >=3.10](https://img.shields.io/badge/python-3.10%2B-blue)](https://www.python.org/downloads/)
 [![License: Proprietary](https://img.shields.io/badge/License-Proprietary-red.svg)](LICENSE)
+
+## Portfolio and release evidence — November 18, 2026
+
+**Reviewed local candidate (not default branch): 317 passed, 3 skipped, 6 separate passing subtests, 76.08% statement coverage; release decision PARTIAL.** Source: [`ab26ad5cd6fe`](https://github.com/poojakira/hf-model-provenance-scanner/tree/ab26ad5cd6fe28ae1b0986e20da46be9ebb2f27a) · [assessment](https://github.com/poojakira/hf-model-provenance-scanner/blob/ed25d66b72e374f86e2975930b0ed83b9acf3c09/release-evidence/RELEASE_ASSESSMENT.md) · [manifest](https://github.com/poojakira/hf-model-provenance-scanner/blob/ed25d66b72e374f86e2975930b0ed83b9acf3c09/release-evidence/manifest.json) · [draft review #103](https://github.com/poojakira/hf-model-provenance-scanner/pull/103).
+
+This is the portfolio/resume snapshot, not a new main-branch or hosted CI result. Independent security closure remains blocked. Static inspection cannot prove artifact safety or universal detection effectiveness. October CI, poster and fixture measurements retain their original scope.
 
 ## Overview
 
@@ -197,7 +203,7 @@ This makes the scanner usable as a local review tool, a CI security gate, or an 
 
 [![Research poster](poster/poster.png)](poster/poster_36x48.pdf)
 
-The 36 x 48 in technical poster summarizes the system, threat model, validation approach, and evidence boundaries. Metrics on the poster are intended to remain tied to committed evidence artifacts rather than generalized deployment claims.
+The historical October 2026 36 x 48 in technical poster summarizes the system, threat model, validation approach, and evidence boundaries. Metrics on the poster are intended to remain tied to committed evidence artifacts rather than generalized deployment claims.
 
 ## Fail-Closed Isolation Executor
 
