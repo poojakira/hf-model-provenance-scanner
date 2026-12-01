@@ -1,5 +1,12 @@
 # Verified Metrics
 
+## Portfolio and release evidence — November 18, 2026
+
+**Reviewed local candidate (not default branch): 317 passed, 3 skipped, 6 separate passing subtests, 76.08% statement coverage; release decision PARTIAL.** Source: [`ab26ad5cd6fe`](https://github.com/poojakira/hf-model-provenance-scanner/tree/ab26ad5cd6fe28ae1b0986e20da46be9ebb2f27a) · [assessment](https://github.com/poojakira/hf-model-provenance-scanner/blob/ed25d66b72e374f86e2975930b0ed83b9acf3c09/release-evidence/RELEASE_ASSESSMENT.md) · [manifest](https://github.com/poojakira/hf-model-provenance-scanner/blob/ed25d66b72e374f86e2975930b0ed83b9acf3c09/release-evidence/manifest.json) · [draft review #103](https://github.com/poojakira/hf-model-provenance-scanner/pull/103).
+
+This is the portfolio/resume snapshot, not a new main-branch or hosted CI result. Independent security closure remains blocked. Static inspection cannot prove artifact safety or universal detection effectiveness. October CI, poster and fixture measurements retain their original scope.
+
+
 ## Recent hosted CI references (distinct commit scopes)
 
 - **October 13, 2026 — main push:** [successful run 38487400153](https://github.com/poojakira/hf-model-provenance-scanner/actions/runs/38487400153) at commit `ea9f1b3048a8eb84fc563b246ed008b360aafa24`. This records CI completion; do not infer unstated test totals from its status alone.
