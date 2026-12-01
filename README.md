@@ -26,7 +26,7 @@ This is the portfolio/resume snapshot, not a new main-branch or hosted CI result
 
 ### Poster evidence and reproducibility (October 2026)
 
-The current source files in [poster/](poster/) cite the verified Python 3.12 main CI snapshot at commit `09aaa224776b8de0e53315a63c260eb3229bf9ac` ([successful run 38498005353](https://github.com/poojakira/hf-model-provenance-scanner/actions/runs/38498005353)): **260 passed, 1 skipped, 6 subtests, 75.67% coverage**. The earlier 241-pass October 3 snapshot remains archived in [VERIFIED_METRICS.md](VERIFIED_METRICS.md). This is a historical test/coverage snapshot, not a measured result for every later commit. Poster PNG/PDF files are generated artifacts: use the poster parity workflow to reconcile the rendered image with the cited source and review generated changes before merging. A generated PDF can differ in non-content metadata. No fixture-level detection claim should be presented as population precision or recall.
+The historical October source records in [poster/](poster/) cite the verified Python 3.12 main CI snapshot at commit `09aaa224776b8de0e53315a63c260eb3229bf9ac` ([successful run 38498005353](https://github.com/poojakira/hf-model-provenance-scanner/actions/runs/38498005353)): **260 passed, 1 skipped, 6 subtests, 75.67% coverage**. The earlier 241-pass October 3 snapshot remains archived in [VERIFIED_METRICS.md](VERIFIED_METRICS.md). This is a historical test/coverage snapshot, not a measured result for every later commit. The October PNG/PDF files were retired; the active November SVG is hash-checked by the poster parity workflow. No fixture-level detection claim should be presented as population precision or recall.
 
 ## Hosted CI evidence (October 9–13, 2026)
 
@@ -203,13 +203,6 @@ This makes the scanner usable as a local review tool, a CI security gate, or an 
 
 This panel matches the professional portfolio. It describes the reviewed local candidate only; historical results retain their original scope.
 
-## Research Poster
-
-**Security Systems / 03 - Non-Executing Security Analysis of AI Model Supply-Chain Artifacts**
-
-[![Research poster](poster/poster.png)](poster/poster_36x48.pdf)
-
-The historical October 2026 36 x 48 in technical poster summarizes the system, threat model, validation approach, and evidence boundaries. Metrics on the poster are intended to remain tied to committed evidence artifacts rather than generalized deployment claims.
 
 ## Fail-Closed Isolation Executor
 
@@ -325,5 +318,5 @@ The audit-fix working tree passed **260 tests, with 1 skipped and 6 subtests pas
 
 Reproduction: install the documented development, service and optional attack dependencies, download the pinned ATT&CK bundles with `python -m attack_v19_core.download`, then run `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 pytest tests/ -q -p pytest_cov --cov=scanner --cov-fail-under=75`. When using a sibling source checkout of `attack-v19-core`, also set `PYTHONPATH=.:../attack-v19-core`; set `ATTACK_DATA_DIR` to the verified bundle directory if it is outside the default cache.
 
-The historical poster and verified metrics remain tied to their cited CI snapshots. This local result does not replace a hosted CI result for the final merged commit. Poster PDF/PNG coverage text was corrected and visually checked locally; a full Chromium render remains for the existing poster parity workflow on the PR.
+The historical poster and verified metrics remain tied to their cited CI snapshots. This local result does not replace a hosted CI result for the final merged commit. This historical audit describes the superseded October poster artifacts, no longer active.
 
