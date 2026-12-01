@@ -197,6 +197,12 @@ The CLI supports:
 
 This makes the scanner usable as a local review tool, a CI security gate, or an evidence-producing component in a broader model-governance workflow.
 
+## Reviewed candidate evidence poster (November 18, 2026)
+
+[![Reviewed local candidate evidence — PARTIAL](poster/reviewed-candidate-evidence.svg)](poster/reviewed-candidate-evidence.svg)
+
+This panel matches the professional portfolio. It describes the reviewed local candidate only; historical results retain their original scope.
+
 ## Research Poster
 
 **Security Systems / 03 - Non-Executing Security Analysis of AI Model Supply-Chain Artifacts**
