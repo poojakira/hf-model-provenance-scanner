@@ -1,10 +1,17 @@
 # Resume Evidence
 
+## Portfolio and release evidence — November 18, 2026
+
+**Reviewed local candidate (not default branch): 317 passed, 3 skipped, 6 separate passing subtests, 76.08% statement coverage; release decision PARTIAL.** Source: [`ab26ad5cd6fe`](https://github.com/poojakira/hf-model-provenance-scanner/tree/ab26ad5cd6fe28ae1b0986e20da46be9ebb2f27a) · [assessment](https://github.com/poojakira/hf-model-provenance-scanner/blob/ed25d66b72e374f86e2975930b0ed83b9acf3c09/release-evidence/RELEASE_ASSESSMENT.md) · [manifest](https://github.com/poojakira/hf-model-provenance-scanner/blob/ed25d66b72e374f86e2975930b0ed83b9acf3c09/release-evidence/manifest.json) · [draft review #103](https://github.com/poojakira/hf-model-provenance-scanner/pull/103).
+
+This is the portfolio/resume snapshot, not a new main-branch or hosted CI result. Independent security closure remains blocked. Static inspection cannot prove artifact safety or universal detection effectiveness. October CI, poster and fixture measurements retain their original scope.
+
+
 This file distinguishes quantitative claims in the currently tracked portfolio resume, older locally recorded test runs, and separate committed fixture reports.
 
-## Current portfolio resume snapshot (audited 2026-10-11)
+## Historical portfolio resume snapshot (audited 2026-10-11)
 
-The current portfolio resume uses the 260-pass/75.67%-coverage evidence; the fixture results listed here are supporting project evidence and are not all separately printed on the one-page resume:
+The October portfolio resume used the 260-pass/75.67%-coverage evidence; the fixture results listed here are supporting project evidence and are not all separately printed on the one-page resume:
 
 - **260 passing tests, 1 skipped, 6 additional pytest subtests passed**
 - **75.67% statement coverage**
