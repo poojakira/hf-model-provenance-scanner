@@ -13,7 +13,15 @@ from pathlib import Path
 
 import pytest
 
-from scanner.workbench.server import LIMITS, Server, provenance, report, run_worker, validate
+from scanner.workbench.server import (
+    LIMITS,
+    Server,
+    provenance,
+    report,
+    run_worker,
+    validate,
+    validate_worker_result,
+)
 from scanner.workbench.worker import MAX_FILE, structure
 
 
@@ -425,3 +433,27 @@ def test_installed_location_cannot_inherit_unrelated_git(tmp_path, monkeypatch):
     monkeypatch.setattr(server, "__file__", str(package / "server.py"))
     result = server.provenance()
     assert result["commit"] == result["source_state"] == "UNKNOWN"
+
+
+@pytest.mark.parametrize("result", [None, [], {}, {"files": []}, {"files": [None]}])
+def test_incomplete_worker_response_cannot_be_assessed(result):
+    with pytest.raises(ValueError):
+        validate_worker_result(result, {"files": [item("a.py", b"pass")]})
+
+
+def test_worker_response_must_bind_to_actual_requested_bytes():
+    request = {"files": [item("a.py", b"pass")]}
+    result = run_worker(request)
+    assert result["files"][0]["status"] != "UNKNOWN"
+    result["files"][0]["sha256"] = "0" * 64
+    with pytest.raises(ValueError):
+        validate_worker_result(result, request)
+
+
+def test_worker_response_rejects_inconsistent_findings():
+    request = {"files": [item("a.py", b"pass")]}
+    result = run_worker(request)
+    result["files"][0]["status"] = "CONCERNS"
+    result["files"][0]["findings"] = []
+    with pytest.raises(ValueError):
+        validate_worker_result(result, request)
