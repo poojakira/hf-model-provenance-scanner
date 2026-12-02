@@ -162,10 +162,51 @@ def _capture(process: subprocess.Popen, payload: bytes, timeout: float) -> tuple
             stream.close()
 
 
+def validate_worker_result(result: object, request: dict) -> dict:
+    """Reject missing, malformed or misbound worker evidence before presentation."""
+    if not isinstance(result, dict):
+        raise ValueError("Worker response must be an object")
+    if result.get("error"):
+        return {"status": "UNKNOWN", "error": "Worker reported failure", "files": []}
+    files = result.get("files")
+    if not isinstance(files, list) or len(files) != len(request["files"]):
+        raise ValueError("Worker response does not cover each requested artifact")
+    if result.get("containment") != "Linux seccomp syscall allowlist + no_new_privs + RLIMIT":
+        raise ValueError("Worker containment evidence missing")
+    for item, supplied in zip(files, request["files"]):
+        data = base64.b64decode(supplied["data"], validate=True)
+        if not isinstance(item, dict) or (
+            item.get("name") != supplied["name"]
+            or type(item.get("size")) is not int
+            or item["size"] != len(data)
+            or item.get("sha256") != sha(data)
+        ):
+            raise ValueError("Worker artifact binding mismatch")
+        status = item.get("status")
+        if status not in ("UNKNOWN", "CONCERNS", "NO_PATTERN_FOUND"):
+            raise ValueError("Worker status invalid")
+        if status != "UNKNOWN":
+            findings = item.get("findings")
+            structure = item.get("structures")
+            if (
+                not isinstance(item.get("format"), str)
+                or not isinstance(structure, dict)
+                or not isinstance(findings, list)
+                or any(not isinstance(finding, dict) for finding in findings)
+                or (status == "CONCERNS") != bool(findings)
+                or item.get("error")
+                or item.get("structure_sha256")
+                != sha(json.dumps(structure, sort_keys=True, allow_nan=False).encode())
+            ):
+                raise ValueError("Worker finding evidence inconsistent")
+    return result
+
+
 def run_worker(request: dict, timeout: float = 8) -> dict:
     # Fixed interpreter/module, fixed cwd, scrubbed environment; no operator command/paths.
-    payload = json.dumps(request, allow_nan=False).encode()
     try:
+        validate(request)
+        payload = json.dumps(request, allow_nan=False).encode()
         with subprocess.Popen(
             [sys.executable, "-m", "scanner.workbench.worker"],
             stdin=subprocess.PIPE,
@@ -182,14 +223,14 @@ def run_worker(request: dict, timeout: float = 8) -> dict:
                     "error": "Worker failed/resource limit/containment unavailable",
                     "files": [],
                 }
-        return json.loads(output)
+        return validate_worker_result(json.loads(output), request)
     except subprocess.TimeoutExpired:
         return {
             "status": "UNKNOWN",
             "error": "Worker timed out and process group was terminated",
             "files": [],
         }
-    except (OSError, ValueError):
+    except (OSError, ValueError, TypeError, KeyError, RecursionError):
         return {
             "status": "UNKNOWN",
             "error": "Worker unavailable/invalid response/output limit",
