@@ -60,13 +60,16 @@ This is deliberately narrow. It is **not** a claim of a universal 0% false-posit
 
 ## Repository state and evidence history
 
-The repository's earlier `VERIFIED_METRICS.md` record previously reported 241 passed at its cited commit (historical). The current verified result is **260 passed, 1 skipped, 6 subtests and 75.67% statement coverage** (October 13, 2026 CI run [38462464074](https://github.com/poojakira/hf-model-provenance-scanner/actions/runs/38462464074), commit `4304853a`). The separately archived 195-pass Windows run remains historical evidence only.
+The repository's earlier `VERIFIED_METRICS.md` record previously reported 241 passed at its cited commit (historical). The historical October 13 PR result was **260 passed, 1 skipped, 6 subtests and 75.67% statement coverage** (October 13, 2026 CI run [38462464074](https://github.com/poojakira/hf-model-provenance-scanner/actions/runs/38462464074), commit `4304853a`). The separately archived 195-pass Windows run remains historical evidence only.
 
-The currently tracked portfolio resume source uses 260 passing tests and 1 skipped, consistent with the October 9, 2026 hosted CI result. Historical claims and fixture results remain scoped to their specific commits and samples.
+The historical October portfolio resume used 260 passing tests and 1 skipped. The active portfolio and approved resumes use the November 18 reviewed candidate: 317 passing tests, 3 skipped, 6 separate passing subtests and 76.08% statement coverage. Historical claims and fixture results remain scoped to their specific commits and samples.
 
-## Current hosted verification reference
+## Historical October hosted verification reference
 
 - Main commit: [`2f937ba51f31c678e43a064e95d6939e3feb9226`](https://github.com/poojakira/hf-model-provenance-scanner/commit/2f937ba51f31c678e43a064e95d6939e3feb9226)
 - [GitHub Actions CI run 38002138828](https://github.com/poojakira/hf-model-provenance-scanner/actions/runs/38002138828), Python 3.12 job: **260 passed, 1 skipped, 6 subtests passed, 75.67% coverage**.
 - These results are hosted test evidence, not a real-world detection rate or deployment claim.
 
+## December 1 hosted verification
+
+The separate hosted main snapshot recorded 260 passed, 1 skipped, 6 separate passing subtests and 75.67% statement coverage at [source `7fc15fff00a7`](https://github.com/poojakira/hf-model-provenance-scanner/tree/7fc15fff00a792648ff753c539f5316b983ba2bb), [CI run 46725899963](https://github.com/poojakira/hf-model-provenance-scanner/actions/runs/46725899963). Independent closing review of the November candidate remains blocked. See the [engineering evidence register](https://github.com/poojakira/Pooja_Kiran_Portfolio_Website/blob/main/docs/ENGINEERING_EVIDENCE.md).
