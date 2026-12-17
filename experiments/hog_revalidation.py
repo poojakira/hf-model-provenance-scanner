@@ -78,9 +78,9 @@ def suite(raw, images, common, cache, reuse=False):
                         lambda: scan(raw), cache, reuse))
     for name, data in images.items():
         deps = dict(common, image=digest(data))
-        rows.append(execute('decode:' + name, deps, lambda: list(decode(data).shape), cache, reuse))
+        rows.append(execute('decode:' + name, deps, lambda data=data: list(decode(data).shape), cache, reuse))
         rows.append(execute('infer:' + name, dict(deps, weights=digest(raw)),
-                            lambda: infer(raw, data), cache, reuse))
+                            lambda data=data: infer(raw, data), cache, reuse))
     return rows
 
 
