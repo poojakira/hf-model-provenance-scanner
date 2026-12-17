@@ -245,7 +245,9 @@ def scan_local(
             continue
         try:
             with open(file_path, "rb") as f:
-                data = f.read()
+                data = f.read(max_size_kb * 1024 + 1)
+            if len(data) > max_size_kb * 1024:
+                raise OSError("File grew beyond scanner.max_file_size_kb")
         except OSError as exc:
             result.files_skipped += 1
             result.findings.append(make_finding("HFS-098", file_path=file_path, evidence=str(exc)))
@@ -286,7 +288,9 @@ def scan_local(
                 )
                 continue
             with open(file_path, "rb") as f:
-                data = f.read()
+                data = f.read(max_binary_bytes + 1)
+            if len(data) > max_binary_bytes:
+                raise OSError("Binary file grew beyond scanner size limit")
         except OSError as exc:
             result.files_skipped += 1
             result.findings.append(make_finding("HFS-098", file_path=file_path, evidence=str(exc)))
