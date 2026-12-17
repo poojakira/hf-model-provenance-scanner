@@ -148,10 +148,30 @@ def analyze_safetensors_file(file_path: str, data: bytes) -> list[Finding]:
     # Verify tensor data region makes sense
     expected_data_start = SAFETENSORS_HEADER_SIZE_BYTES + header_size
     actual_remaining = len(data) - expected_data_start
-    if actual_remaining < 0:
-        findings.append(
-            _make_finding("HFS-055", file_path, "No tensor data region — file is header-only")
-        )
+    # Offsets are relative to the data region, not the start of the file.
+    # A valid header alone does not establish that all tensor bytes exist.
+    intervals: list[tuple[int, int]] = []
+    for name, descriptor in header_json.items():
+        if name == "__metadata__":
+            continue
+        offsets = descriptor.get("data_offsets") if isinstance(descriptor, dict) else None
+        if (
+            not isinstance(offsets, list)
+            or len(offsets) != 2
+            or any(type(value) is not int for value in offsets)
+            or not 0 <= offsets[0] <= offsets[1] <= actual_remaining
+        ):
+            findings.append(_make_finding("HFS-055", file_path, "Invalid tensor data offsets"))
+            return findings
+        intervals.append((offsets[0], offsets[1]))
+    end = 0
+    for start, stop in sorted(intervals):
+        if start != end:
+            findings.append(_make_finding("HFS-055", file_path, "Tensor data gap or overlap"))
+            return findings
+        end = stop
+    if end != actual_remaining:
+        findings.append(_make_finding("HFS-055", file_path, "Unindexed tensor data bytes"))
 
     return findings
 
