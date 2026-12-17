@@ -19,6 +19,24 @@ from scanner.rules.definitions import get_rule
 
 # SafeTensors format: 8-byte LE header_size + JSON header + tensor data
 SAFETENSORS_HEADER_SIZE_BYTES = 8
+_DTYPE_BYTES = {
+    "BOOL": 1,
+    "U8": 1,
+    "I8": 1,
+    "F8_E4M3": 1,
+    "F8_E5M2": 1,
+    "F8_E8M0": 1,
+    "I16": 2,
+    "U16": 2,
+    "F16": 2,
+    "BF16": 2,
+    "I32": 4,
+    "U32": 4,
+    "F32": 4,
+    "I64": 8,
+    "U64": 8,
+    "F64": 8,
+}
 MAX_REASONABLE_HEADER_SIZE = 10_000_000  # 10MB header is suspicious
 MAX_REASONABLE_METADATA_VALUE = 10_000  # Single metadata value > 10KB
 SUSPICIOUS_PATTERNS = [
@@ -179,6 +197,29 @@ def analyze_safetensors_file(file_path: str, data: bytes) -> list[Finding]:
             or not 0 <= offsets[0] <= offsets[1] <= actual_remaining
         ):
             findings.append(_make_finding("HFS-055", file_path, "Invalid tensor data offsets"))
+            return findings
+        # Only byte-aligned, explicitly supported dtypes are accepted here.
+        # New or packed formats require a separately reviewed size rule.
+        dtype = descriptor.get("dtype")
+        shape = descriptor.get("shape")
+        if (
+            not isinstance(dtype, str)
+            or dtype not in _DTYPE_BYTES
+            or not isinstance(shape, list)
+            or any(type(dim) is not int or not 0 <= dim <= (1 << 63) - 1 for dim in shape)
+        ):
+            findings.append(_make_finding("HFS-055", file_path, "Unsupported dtype or invalid shape"))
+            return findings
+        expected = _DTYPE_BYTES[dtype]
+        if 0 in shape:
+            expected = 0
+        else:
+            for dim in shape:
+                expected *= dim
+                if expected > actual_remaining:
+                    break
+        if expected != offsets[1] - offsets[0]:
+            findings.append(_make_finding("HFS-055", file_path, "Tensor shape/dtype byte mismatch"))
             return findings
         intervals.append((offsets[0], offsets[1]))
     end = 0
