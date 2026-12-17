@@ -2,11 +2,12 @@
 import json
 
 import pytest
+
 pytest.importorskip("cv2")
 pytest.importorskip("safetensors")
 pytest.importorskip("skimage")
 
-from experiments.hog_revalidation import digest, encode, execute, key_for, scan
+from experiments.hog_revalidation import digest, encode, execute, key_for, scan  # noqa: E402
 
 
 def test_changed_dependency_runs():
