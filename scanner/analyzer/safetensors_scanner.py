@@ -55,6 +55,19 @@ def is_safetensors_file(file_path: str) -> bool:
     return file_path.lower().endswith(".safetensors")
 
 
+def _unique_json_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    result: dict[str, object] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Duplicate SafeTensors JSON key")
+        result[key] = value
+    return result
+
+
+def _reject_json_constant(value: str) -> None:
+    raise ValueError(f"Invalid JSON constant: {value}")
+
+
 def analyze_safetensors_file(file_path: str, data: bytes) -> list[Finding]:
     """
     Validate SafeTensors file structure and scan metadata for injections.
@@ -105,8 +118,12 @@ def analyze_safetensors_file(file_path: str, data: bytes) -> list[Finding]:
     header_bytes = data[SAFETENSORS_HEADER_SIZE_BYTES : SAFETENSORS_HEADER_SIZE_BYTES + header_size]
 
     try:
-        header_json = json.loads(header_bytes.decode("utf-8"))
-    except (json.JSONDecodeError, UnicodeDecodeError) as e:
+        header_json = json.loads(
+            header_bytes.decode("utf-8"),
+            object_pairs_hook=_unique_json_object,
+            parse_constant=_reject_json_constant,
+        )
+    except (ValueError, RecursionError) as e:
         findings.append(
             _make_finding("HFS-055", file_path, f"SafeTensors header is not valid JSON: {e}")
         )
