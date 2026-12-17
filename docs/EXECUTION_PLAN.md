@@ -1,0 +1,36 @@
+# Execution plan and adversarial discovery
+
+Scope: dependency-enforced model evaluation assurance using DomainSeg only. This is a research extension, not an automotive safety system. Do not change the static scanner into a model executor. Main, portfolio, resume and marketing remain untouched.
+
+Audited head: a3c1a90212f353c7b17eb862b997e49011b235a1 (draft PR 119). Complete recursive tree retrieved through GitHub; targeted source audit of CLI, download client, analyzers, provenance, temporal scanner, service, isolation, tests and CI. This is not a line-by-line review of all repository files. Local workspace is a partial source copy, not a Git checkout. git ls-remote failed DNS (128); curl to Hub timed out resolving (28); Ruff and Docker unavailable locally. Prior hosted production gate for this head: run 50131893248, 290 passed, 2 skipped, 6 subtests; CI run 50131893071 failed formatter (8 files), downstream matrix skipped; AV run 50131893029 failed artifact size check before download. Local partial suite: 35 passed; not full suite. Use existing draft branch for gate-specific commits so main-targeted CI runs without duplicate PRs; no merge.
+
+## Strengths / risks
+
+- CLI and HF client already separate inspection from execution, pin resolved revisions and restrict redirects. Preserve remote service 10 MiB default and auth stripping; a 256 MiB research-specific bound must not silently increase public-service memory use.
+- Local binary limit 100 MiB; local reads after size check are unbounded. Remote cache and large binary parsers can amplify memory. Require bounded reads and pinned single-file staging.
+- ONNX scanner is heuristic string extraction, not comprehensive graph validation. Keep its actual findings; add structural checks separately, reject unsupported external data/custom ops and fail closed for research execution. Do not describe standard operators as inherently safe. SafeTensors offset fix remains incomplete for dtype/shape/duplicate keys.
+- Existing completeness invariant and fixture regressions are strengths; malformed HFS-055/075 need explicit disposition. Existing service must not execute models. RestrictedSubprocessBackend declares no kernel isolation; do not reuse as a sandbox. Its output caps are applied after communicate; not a memory bound.
+- Existing provenance.py and temporal scanner provide hashes, detached signature checking and baseline diffs, not authenticated evaluation receipts. Existing signing pipeline covers build artifacts, not this experiment.
+- Prior road_onnx runner accepted scanner exit 1, used live revision resolution, wrote candidate into artifact upload folder, combined FP32 and graph transformation before a pre-registered reference and tolerance approval. Do not run that path as G1. Preserve history; replace or explicitly disable premature transformation path in a later reviewable gate.
+- HOG study remains historical only; no further HOG integration.
+
+## Upstream verification
+
+Model card https://huggingface.co/AutowareFoundation/domain_seg confirms Apache-2.0, binary 640x320 RGB/ImageNet-normalized ONNX inference, input named input, output single-channel logits threshold >0, publisher training and validation counts and score. Exact Hub commit and LFS digest still to be resolved and pinned before download. Prior hosted run failed size metadata/limit check; do not infer actual successful download.
+
+Autoware source revision a79bfe86bf15ed6b54ba6c8d0c0c8f01e0327246:
+- Models/data_parsing/ROADWork/process_roadwork.py maps IDs 13,14,15,16 to 255, all others to zero. Center crops tall images to roughly 2:1 and saves numbered JPEG and PNG pairs. Missing labels are skipped. Model card mentions barriers but code does not explicitly map another class.
+- Models/data_utils/load_data_domain_seg.py sorts processed filenames and holds out every 50th sample; exact historical manifest unrecovered. Reconstruct only from pinned archive and matching preprocessing; do not claim exact reproduction without evidence that checkpoint used that dataset.
+- Models/training/domain_seg_trainer.py calculates (intersection+1)/(union+1) per image at logit >0. train_domain_seg.py averages these scores. Publisher metric is not pooled binary mIoU. Preregister both metrics, preserve source-specific smoothing and empty-mask semantics, and label primary pooled binary mIoU separately. Verify remaining augmentation/resizing path before protocol.
+- ROADWork KiltHub version 2 (https://kilthub.cmu.edu/articles/dataset/ROADWork_Data/26093197) describes 110.01 GB total collection; download only necessary scene archives after checking individual sizes and terms. Official dataset README says semantic labels use GPS split train/val; geographic evaluation-only test is an instance-annotation split, mask membership needs join by image ID. Do not claim independent held-out set without overlap verification. Exclude discovered third-party images unless terms independently verified.
+
+## Gate mapping
+
+G0: scanner/utils/hf_api.py (preserve conservative default), add bounded streaming single-artifact staging for research, tests for cap/truncation/hash/cleanup, scanner local size policy; fix actual CI formatter and dependency conflicts without deleting tests. No model inference yet. Record raw checks. All applicable checks must pass.
+G1: separate research evaluator, full static CLI findings, structural ONNX validation, pinned model/data, preregister metrics and exact split status, real labeled CPU baseline and noise floor. Measure cost before matrix. Stop for tolerance approval.
+G2: ORT optimization only after G1 approval; exact artifacts and host identities, paired comparisons. No INT8.
+G3: separate SQLite/CAS evidence layer; existing av_assurance/av_report_integrity are prototypes only. Enforce dependency boundary via standard container, not custom sandbox. Network none does not prevent clock or CPU reads; if unbounded dependencies remain, mark non-reusable. Exact execution identity, evidence and decision identities; verify trust at decision time. No new service endpoint that loads untrusted models.
+G4: independent cold oracle, per-evidence-type construction labels (policy change invalidates decision evidence but may reuse measurements), synthetic security fixtures separate from real DomainSeg, record false reuse and unnecessary invalidation; no unsupported probability claims.
+G5: actual external workflow attestation verification, CLI/static HTML report, limitations and README verified-only section; separate L4 independent evaluator required. No portfolio/resume changes.
+
+Protocol concerns: do not derive tolerances from noise alone; no approximate chained reuse. Canonical identity schema must reject ambiguous numbers, duplicate keys and unversioned semantics. Store raw logits and GT bindings; policy-only reuse requires measurement sufficiency. Docker clock canary cannot be solved by timezone; do not claim hermeticity without an enforced/recorded boundary. Trust-policy time and signer authorization are separate from content digest. Kill criteria and G1 approval remain in force. Discovery acceptance incomplete: full checkout and local Ruff unavailable; hosted baseline exists, not green. Proceed only with bounded G0 repair work, not downstream gates.
