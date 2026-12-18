@@ -19,6 +19,24 @@ from scanner.rules.definitions import get_rule
 
 # SafeTensors format: 8-byte LE header_size + JSON header + tensor data
 SAFETENSORS_HEADER_SIZE_BYTES = 8
+_DTYPE_BYTES = {
+    "BOOL": 1,
+    "U8": 1,
+    "I8": 1,
+    "F8_E4M3": 1,
+    "F8_E5M2": 1,
+    "F8_E8M0": 1,
+    "I16": 2,
+    "U16": 2,
+    "F16": 2,
+    "BF16": 2,
+    "I32": 4,
+    "U32": 4,
+    "F32": 4,
+    "I64": 8,
+    "U64": 8,
+    "F64": 8,
+}
 MAX_REASONABLE_HEADER_SIZE = 10_000_000  # 10MB header is suspicious
 MAX_REASONABLE_METADATA_VALUE = 10_000  # Single metadata value > 10KB
 SUSPICIOUS_PATTERNS = [
@@ -53,6 +71,19 @@ def _make_finding(rule_id: str, file_path: str, evidence: str) -> Finding:
 def is_safetensors_file(file_path: str) -> bool:
     """Check if file is a SafeTensors file by extension."""
     return file_path.lower().endswith(".safetensors")
+
+
+def _unique_json_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    result: dict[str, object] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("Duplicate SafeTensors JSON key")
+        result[key] = value
+    return result
+
+
+def _reject_json_constant(value: str) -> None:
+    raise ValueError(f"Invalid JSON constant: {value}")
 
 
 def analyze_safetensors_file(file_path: str, data: bytes) -> list[Finding]:
@@ -105,8 +136,12 @@ def analyze_safetensors_file(file_path: str, data: bytes) -> list[Finding]:
     header_bytes = data[SAFETENSORS_HEADER_SIZE_BYTES : SAFETENSORS_HEADER_SIZE_BYTES + header_size]
 
     try:
-        header_json = json.loads(header_bytes.decode("utf-8"))
-    except (json.JSONDecodeError, UnicodeDecodeError) as e:
+        header_json = json.loads(
+            header_bytes.decode("utf-8"),
+            object_pairs_hook=_unique_json_object,
+            parse_constant=_reject_json_constant,
+        )
+    except (ValueError, RecursionError) as e:
         findings.append(
             _make_finding("HFS-055", file_path, f"SafeTensors header is not valid JSON: {e}")
         )
@@ -148,10 +183,55 @@ def analyze_safetensors_file(file_path: str, data: bytes) -> list[Finding]:
     # Verify tensor data region makes sense
     expected_data_start = SAFETENSORS_HEADER_SIZE_BYTES + header_size
     actual_remaining = len(data) - expected_data_start
-    if actual_remaining < 0:
-        findings.append(
-            _make_finding("HFS-055", file_path, "No tensor data region — file is header-only")
-        )
+    # Offsets are relative to the data region, not the start of the file.
+    # A valid header alone does not establish that all tensor bytes exist.
+    intervals: list[tuple[int, int]] = []
+    for name, descriptor in header_json.items():
+        if name == "__metadata__":
+            continue
+        offsets = descriptor.get("data_offsets") if isinstance(descriptor, dict) else None
+        if (
+            not isinstance(offsets, list)
+            or len(offsets) != 2
+            or any(type(value) is not int for value in offsets)
+            or not 0 <= offsets[0] <= offsets[1] <= actual_remaining
+        ):
+            findings.append(_make_finding("HFS-055", file_path, "Invalid tensor data offsets"))
+            return findings
+        # Only byte-aligned, explicitly supported dtypes are accepted here.
+        # New or packed formats require a separately reviewed size rule.
+        dtype = descriptor.get("dtype")
+        shape = descriptor.get("shape")
+        if (
+            not isinstance(dtype, str)
+            or dtype not in _DTYPE_BYTES
+            or not isinstance(shape, list)
+            or any(type(dim) is not int or not 0 <= dim <= (1 << 63) - 1 for dim in shape)
+        ):
+            findings.append(
+                _make_finding("HFS-055", file_path, "Unsupported dtype or invalid shape")
+            )
+            return findings
+        expected = _DTYPE_BYTES[dtype]
+        if 0 in shape:
+            expected = 0
+        else:
+            for dim in shape:
+                expected *= dim
+                if expected > actual_remaining:
+                    break
+        if expected != offsets[1] - offsets[0]:
+            findings.append(_make_finding("HFS-055", file_path, "Tensor shape/dtype byte mismatch"))
+            return findings
+        intervals.append((offsets[0], offsets[1]))
+    end = 0
+    for start, stop in sorted(intervals):
+        if start != end:
+            findings.append(_make_finding("HFS-055", file_path, "Tensor data gap or overlap"))
+            return findings
+        end = stop
+    if end != actual_remaining:
+        findings.append(_make_finding("HFS-055", file_path, "Unindexed tensor data bytes"))
 
     return findings
 

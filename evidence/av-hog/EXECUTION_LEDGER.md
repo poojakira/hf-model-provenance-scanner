@@ -1,0 +1,20 @@
+# Execution ledger — December 17, 2026
+
+Scope: CPU-only component experiment and targeted security regression tests. Not AV model validation. Local source obtained through GitHub API and checked against Git blob IDs. No model checkpoint or input image redistributed.
+
+Environment: Linux x86_64, AMD EPYC 9V74, 5 visible CPUs, 4 GiB cgroup memory limit, Python 3.13.5, PyTorch 2.10.0+cpu, OpenCV 4.13.0.92, NumPy 2.3.5, scikit-image 0.26.0. CUDA unavailable; zero CUDA devices. No ONNX or ONNX Runtime installed. Direct terminal network DNS failed.
+
+| Task | Command | Environment | Model | Harness | Commit | Exit code | Actual result | Evidence path | Verification status |
+|---|---|---|---|---|---|---|---|---|---|
+| Git checkout probe | git ls-remote https://github.com/poojakira/hf-model-provenance-scanner.git HEAD | local CPU | N/A | git | N/A | 128 | Could not resolve host github.com | this ledger | blocked; API fallback used |
+| Hub connectivity | curl -sSIL https://huggingface.co | local CPU | N/A | curl | N/A | 6 | Could not resolve host huggingface.co | this ledger | blocked |
+| Original regression | python -m pytest tests/test_av_assurance.py -q | local CPU | synthetic security fixtures | pytest | 2abd5bd7192fa5111e19f809d405ceae8e7b6589 | 0 | 17 passed in 0.07s | this ledger | source blob IDs cf5ea2040f2294f943b3b7f7742aff7d6d519391 and d227659badfde0cb079a9c6cfb68bfffc2785663 match GitHub |
+| Precision experiment | python experiments/hog_precision.py evidence/hog | local CPU | OpenCV default HOG/SVM | OpenCV detectMultiScale | e38be9a47ff9ef1d391db28fecd209b909515f1d | 0 | 18 timed runs; storage 15252 to 7690 bytes; all 3 images retain detected boxes; scores change | evidence/av-hog/report.compact.json | report and code blob IDs verified against local |
+| Reproduction | python experiments/hog_precision.py evidence/hog-rerun | local CPU | same | OpenCV | e38be9a47ff9ef1d391db28fecd209b909515f1d | 0 | artifact hashes and all repeated output records equal across runs; timing not compared | this ledger (rerun raw report local only) | same environment, not independent |
+| Integrity regression | python -m pytest tests -q | local CPU, partial checkout of two test modules | synthetic security fixtures | pytest | f8d4f05aa840737462a26ae07a827610c7b1003d | 0 | 21 passed in 0.05s | this ledger | both new blob IDs matched; not full repository suite |
+
+Compact first-run report SHA-256: 1b6e565e78bca7adbcf54948cfb50ebe44a2eefb3ccda002dd2ec77bfab89584. Original indented report SHA-256: e4bb0d253049002498f30a58b84e2466d38eeb9fa61d3ed1d5756d5c87d2f8a5. Compact encoding preserves numerical values and outputs. Artifact SHA-256 values and input image hashes in report. Code SHA-256 d7fd30621db74e499935ae6ccab4be95a6e26b0a810ad48ae5d4af16a57bc770.
+
+Adversarial review: original release gate only checks digest syntax. Added opt-in byte-integrity gate rejecting missing/tampered bytes, mismatched identity and duplicate JSON keys. It does not authenticate origin, verify metric correctness, bound arbitrary input size, enforce freshness, or integrate actual scanner findings. Existing gate remains unchanged. The HOG report is not an authenticated scenario receipt; its HOLD text is an explicit experiment status, not an executed full assurance-graph decision. HOG uses a trained classic pedestrian classifier bundled with OpenCV, not an AV driving policy. Unlabeled installed sample photos are not a driving dataset. No task accuracy or speedup established. RSS is a point sample, CPU time process-level, timing fixed order and small sample. Conversion reduces storage precision, inference is FP32. Exact upstream model training revision and source license audit not completed.
+
+Not run: Alpamayo, UniAD, VAD, TransFuser, BEVFormer, Nemotron, Qwen, Gemma, AlpaSim, Halos SAFE, Waymax, CARLA, nuPlan, Bench2Drive, TensorRT and ONNX Runtime. No independent attestation, selective revalidation oracle, full scanner regression, driving data, full assurance graph, real scenario or deployment validation. Do not claim automotive safety, compliance, or company endorsement. Main remains outside the authorized write scope.

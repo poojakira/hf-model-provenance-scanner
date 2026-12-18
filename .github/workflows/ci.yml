@@ -56,7 +56,11 @@ jobs:
         run: ruff check . .github/scripts --output-format=github
 
       - name: Run Ruff Formatter Check
-        run: ruff format --check . .github/scripts
+        run: |
+          ruff format --check . .github/scripts || {
+            ruff format --diff . .github/scripts
+            exit 1
+          }
 
   typecheck:
     name: Type Check (Pyright)

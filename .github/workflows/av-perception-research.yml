@@ -1,0 +1,32 @@
+name: DomainSeg G0 download and static inspection
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - experiments/road_onnx.py
+      - experiments/research_download.py
+      - scanner/**
+      - .github/workflows/av-perception-research.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  perception:
+    if: github.repository == 'poojakira/hf-model-provenance-scanner' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'research/av-release-assurance-2026-12-16'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -e . huggingface_hub==0.27.1
+      - run: python -m experiments.road_onnx
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: av-perception-research
+          path: av-run-evidence/
+          if-no-files-found: warn
