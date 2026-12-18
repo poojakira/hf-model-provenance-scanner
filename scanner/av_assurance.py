@@ -3,20 +3,39 @@
 Never controls a vehicle, executes model files, or authorizes deployment.
 Caller-supplied digests and reports are not independently authenticated.
 """
+
 import hashlib
 import json
 import re
 from collections.abc import Mapping
 
-COMPONENTS = frozenset({
-    "model_weights", "model_loader", "preprocessing", "planner", "runtime",
-    "hardware_config", "sensor_calibration", "map", "odd", "scenario_suite",
-    "harness", "acceptance_policy", "dataset",
-})
-SCENARIOS = frozenset({
-    "degraded_visibility", "closed_lane", "traffic_controller",
-    "nominal_regression", "sensor_degradation", "latency_deadline",
-})
+COMPONENTS = frozenset(
+    {
+        "model_weights",
+        "model_loader",
+        "preprocessing",
+        "planner",
+        "runtime",
+        "hardware_config",
+        "sensor_calibration",
+        "map",
+        "odd",
+        "scenario_suite",
+        "harness",
+        "acceptance_policy",
+        "dataset",
+    }
+)
+SCENARIOS = frozenset(
+    {
+        "degraded_visibility",
+        "closed_lane",
+        "traffic_controller",
+        "nominal_regression",
+        "sensor_degradation",
+        "latency_deadline",
+    }
+)
 HEX = re.compile(r"[0-9a-f]{64}")
 
 
@@ -31,12 +50,14 @@ def _digest(value: object) -> bool:
 def release_digest(components: Mapping[str, str]) -> str:
     if set(components) != COMPONENTS or not all(_digest(v) for v in components.values()):
         raise ValueError("Incomplete or invalid release manifest")
-    return digest_bytes(json.dumps(dict(components), sort_keys=True,
-                                   separators=(",", ":")).encode("utf-8"))
+    return digest_bytes(
+        json.dumps(dict(components), sort_keys=True, separators=(",", ":")).encode("utf-8")
+    )
 
 
-def assess_release(baseline: Mapping[str, str], candidate: Mapping[str, str],
-                   reports: list[dict]) -> dict:
+def assess_release(
+    baseline: Mapping[str, str], candidate: Mapping[str, str], reports: list[dict]
+) -> dict:
     """Require new exact-release evidence after any component changes.
 
     A matching report is only a structural match, never a trusted safety result.

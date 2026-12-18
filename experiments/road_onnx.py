@@ -29,16 +29,33 @@ def scan(path, label):
     report = OUT / (label + "-scan.json")
     proc = subprocess.run(
         [
-            sys.executable, "-m", "scanner.cli", str(path), "--mode", "local",
-            "--no-network", "--enforce", "--format", "json", "--output", str(report),
+            sys.executable,
+            "-m",
+            "scanner.cli",
+            str(path),
+            "--mode",
+            "local",
+            "--no-network",
+            "--enforce",
+            "--format",
+            "json",
+            "--output",
+            str(report),
         ],
-        capture_output=True, text=True, timeout=180, check=False,
+        capture_output=True,
+        text=True,
+        timeout=180,
+        check=False,
     )
     (OUT / (label + "-scan.log")).write_text(proc.stdout + proc.stderr)
     if not report.is_file() or proc.returncode not in (0, 1):
         raise RuntimeError("Scanner did not produce a valid report")
-    return {"exit_code": proc.returncode, "sha256": sha(report),
-            "artifact_sha256": sha(path), "report": json.loads(report.read_text())}
+    return {
+        "exit_code": proc.returncode,
+        "sha256": sha(report),
+        "artifact_sha256": sha(path),
+        "report": json.loads(report.read_text()),
+    }
 
 
 def session(path, optimized=None):
@@ -47,7 +64,8 @@ def session(path, optimized=None):
     opt.inter_op_num_threads = 1
     opt.graph_optimization_level = (
         ort.GraphOptimizationLevel.ORT_ENABLE_BASIC
-        if optimized else ort.GraphOptimizationLevel.ORT_DISABLE_ALL
+        if optimized
+        else ort.GraphOptimizationLevel.ORT_DISABLE_ALL
     )
     if optimized:
         opt.optimized_model_filepath = str(optimized)
@@ -98,8 +116,10 @@ def main():
         ("brightness_stress", ImageEnhance.Brightness(image).enhance(1.5)),
     ]:
         x = np.asarray(photo, dtype=np.float32) / 255
-        x = ((x - np.array([0.485, 0.456, 0.406], np.float32))
-             / np.array([0.229, 0.224, 0.225], np.float32)).transpose(2, 0, 1)[None]
+        x = (
+            (x - np.array([0.485, 0.456, 0.406], np.float32))
+            / np.array([0.229, 0.224, 0.225], np.float32)
+        ).transpose(2, 0, 1)[None]
         output = []
         metrics = []
         for label, sess in [("baseline", base), ("candidate", transformed)]:
@@ -112,22 +132,45 @@ def main():
             output.append(y)
             saved = OUT / (name + "-" + label + ".npy")
             np.save(saved, y, allow_pickle=False)
-            metrics.append({"label": label, "ms": elapsed, "cpu_s": time.process_time() - cpu,
-                            "rss_bytes": process.memory_info().rss, "output_sha256": sha(saved),
-                            "positive_pixels": int((y > 0).sum())})
+            metrics.append(
+                {
+                    "label": label,
+                    "ms": elapsed,
+                    "cpu_s": time.process_time() - cpu,
+                    "rss_bytes": process.memory_info().rss,
+                    "output_sha256": sha(saved),
+                    "positive_pixels": int((y > 0).sum()),
+                }
+            )
         a, b = output
-        rows.append({"scenario": name, "input_sha256": hashlib.sha256(x.tobytes()).hexdigest(),
-                     "max_abs_delta": float(np.max(np.abs(a - b))),
-                     "changed_mask_pixels": int(np.count_nonzero((a > 0) != (b > 0))),
-                     "measurements": metrics})
-    report = {"model_repo": REPO, "revision": revision, "model_sha256": sha(path),
-              "model_bytes": path.stat().st_size, "candidate_sha256": sha(candidate),
-              "candidate_bytes": candidate.stat().st_size, "image_sha256": sha(image_path),
-              "runtime": ort.__version__, "hardware": platform.machine(),
-              "baseline_load_ms": base_ms, "candidate_load_ms": candidate_ms,
-              "baseline_scan": base_scan, "candidate_scan": cand_scan, "rows": rows,
-              "scope": "Publisher example, two artificial photometric perturbations; no labels or driving simulator",
-              "deployment_authorized": False, "review": "HOLD"}
+        rows.append(
+            {
+                "scenario": name,
+                "input_sha256": hashlib.sha256(x.tobytes()).hexdigest(),
+                "max_abs_delta": float(np.max(np.abs(a - b))),
+                "changed_mask_pixels": int(np.count_nonzero((a > 0) != (b > 0))),
+                "measurements": metrics,
+            }
+        )
+    report = {
+        "model_repo": REPO,
+        "revision": revision,
+        "model_sha256": sha(path),
+        "model_bytes": path.stat().st_size,
+        "candidate_sha256": sha(candidate),
+        "candidate_bytes": candidate.stat().st_size,
+        "image_sha256": sha(image_path),
+        "runtime": ort.__version__,
+        "hardware": platform.machine(),
+        "baseline_load_ms": base_ms,
+        "candidate_load_ms": candidate_ms,
+        "baseline_scan": base_scan,
+        "candidate_scan": cand_scan,
+        "rows": rows,
+        "scope": "Publisher example, two artificial photometric perturbations; no labels or driving simulator",
+        "deployment_authorized": False,
+        "review": "HOLD",
+    }
     (OUT / "report.json").write_text(json.dumps(report, indent=2, allow_nan=False))
     # Do not redistribute the checkpoint or optimized model in workflow artifacts.
     candidate.unlink()

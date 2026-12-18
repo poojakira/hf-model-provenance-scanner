@@ -53,14 +53,18 @@ def store_stream(response, destination, *, size, sha256, limit=DEFAULT_LIMIT, de
     if response.headers.get("Content-Range") is not None:
         raise ValueError("Partial response unsupported")
     declared = response.headers.get("Content-Length")
-    if declared is not None and (not declared.isascii() or not declared.isdecimal() or int(declared) != size):
+    if declared is not None and (
+        not declared.isascii() or not declared.isdecimal() or int(declared) != size
+    ):
         raise ValueError("Content-Length mismatch")
     destination = Path(destination)
     digest = hashlib.sha256()
     count = 0
     temp = None
     try:
-        with tempfile.NamedTemporaryFile(dir=destination.parent, prefix=".download-", delete=False) as out:
+        with tempfile.NamedTemporaryFile(
+            dir=destination.parent, prefix=".download-", delete=False
+        ) as out:
             temp = Path(out.name)
             while True:
                 if deadline is not None and time.monotonic() >= deadline:
@@ -101,5 +105,7 @@ def download(repo, revision, filename, destination, *, size, sha256, limit=DEFAU
         _check_url(response.geturl())
         if response.status != 200:
             raise ValueError("Expected complete HTTP 200 response")
-        receipt = store_stream(response, destination, size=size, sha256=sha256, limit=limit, deadline=deadline)
+        receipt = store_stream(
+            response, destination, size=size, sha256=sha256, limit=limit, deadline=deadline
+        )
     return dict(receipt, repo=repo, revision=revision, filename=filename)

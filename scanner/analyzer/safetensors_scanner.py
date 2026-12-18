@@ -208,7 +208,9 @@ def analyze_safetensors_file(file_path: str, data: bytes) -> list[Finding]:
             or not isinstance(shape, list)
             or any(type(dim) is not int or not 0 <= dim <= (1 << 63) - 1 for dim in shape)
         ):
-            findings.append(_make_finding("HFS-055", file_path, "Unsupported dtype or invalid shape"))
+            findings.append(
+                _make_finding("HFS-055", file_path, "Unsupported dtype or invalid shape")
+            )
             return findings
         expected = _DTYPE_BYTES[dtype]
         if 0 in shape:
