@@ -192,6 +192,17 @@ def _is_binary_model(file_path: str) -> bool:
     return file_path.lower().endswith(BINARY_MODEL_EXTENSIONS)
 
 
+def _read_local_bounded(file_path: str, max_bytes: int) -> bytes:
+    """Bound the actual read, including files that grow after enumeration."""
+    if type(max_bytes) is not int or max_bytes < 0:
+        raise ValueError("File size limit must be a nonnegative integer")
+    with open(file_path, "rb") as stream:
+        data = stream.read(max_bytes + 1)
+    if len(data) > max_bytes:
+        raise OSError(f"File exceeds read limit of {max_bytes} bytes")
+    return data
+
+
 def scan_local(
     result: ScanResult, target: str, config: dict, max_binary_mb: int = 100
 ) -> tuple[dict[str, bytes], dict[str, bytes], dict[str, tuple[str, int]]]:
@@ -244,8 +255,7 @@ def scan_local(
             )
             continue
         try:
-            with open(file_path, "rb") as f:
-                data = f.read()
+            data = _read_local_bounded(file_path, max_size_kb * 1024)
         except OSError as exc:
             result.files_skipped += 1
             result.findings.append(make_finding("HFS-098", file_path=file_path, evidence=str(exc)))
@@ -285,8 +295,7 @@ def scan_local(
                     )
                 )
                 continue
-            with open(file_path, "rb") as f:
-                data = f.read()
+            data = _read_local_bounded(file_path, max_binary_bytes)
         except OSError as exc:
             result.files_skipped += 1
             result.findings.append(make_finding("HFS-098", file_path=file_path, evidence=str(exc)))

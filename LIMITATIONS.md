@@ -61,8 +61,10 @@ truncated payload could otherwise slip through as a zero-finding scan.
 | bytes([...]).decode() | Custom codec implementations |
 | Reversed string construction | — |
 
-### Engine 4: Sandbox Execution (Multi-Environment)
-| Catches | Misses |
+### Historical Engine 4: Sandbox Execution (disabled)
+**Historical description only. This engine is disabled and is not part of the current scan.**
+
+| Previously attempted | Historical limitations |
 |---|---|
 | ANY exec/eval/compile call at runtime | Code requiring specific Python packages to init |
 | ANY blocked module import (os, subprocess, socket...) | Payloads that take >30s to reach |
@@ -70,7 +72,7 @@ truncated payload could otherwise slip through as a zero-finding scan.
 | Decorator/generator/metaclass execution flows | — |
 | DNS exfiltration attempts | — |
 
-**Environment configurations tested per file:**
+**Historical environment configurations (not executed by current scans):**
 1. Minimal (default)
 2. Windows-like (OS=Windows_NT, SYSTEMROOT, COMSPEC)
 3. CI-like (CI=true, GITHUB_ACTIONS=true)
@@ -99,14 +101,14 @@ truncated payload could otherwise slip through as a zero-finding scan.
 |---|---|---|
 | Pure social engineering | No scanner can stop humans voluntarily running commands | Use runtime sandbox policy |
 | Neural backdoors in weights | Requires inference-time behavioral testing | Different tool class needed |
-| Attacks gated on specific GPU/hardware | Sandbox can't emulate all hardware configs | Accept as residual risk |
+| Attacks gated on specific GPU/hardware | Static scanning cannot emulate hardware-dependent execution | Accept as residual risk |
 | Cross-file taint (malicious import from another package) | Would require whole-program analysis | Scan all files in repo together |
-| Payloads that take >30s to initialize | Sandbox timeout (configurable via `HF_SCANNER_SANDBOX_TIMEOUT`) | Increase timeout for thorough scans |
+| Payloads that take >30s to initialize | Dynamic execution is disabled | Use a separately reviewed isolated behavioral analysis system |
 
 ## What This Tool IS
 
-- A defensive static + dynamic analysis scanner
-- A provenance and identity verification engine
+- A defensive static analysis scanner
+- A provenance evidence scanner; identity verification requires an independent trust anchor
 - A CI/CD signal that can block deployments when wired into a policy gate
 - An evidence helper for SBOM/provenance-oriented review workflows
 
