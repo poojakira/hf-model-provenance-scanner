@@ -6,6 +6,8 @@
 
 Model artifacts are software supply-chain inputs. This scanner makes supported repository files, serialization formats, loader code, dependencies and provenance indicators inspectable through a non-executing static analysis path. It combines structured binary parsing with code analysis and temporal comparison to produce findings for engineering review and CI.
 
+**Product brief:** [docs/PRODUCT.md](docs/PRODUCT.md) covers the reviewer journey from artifact to decision, which risks are in and out of scope, and the roadmap. A clean scan is not proof that a model is safe. Status: release assessment PARTIAL; independent closing review BLOCKED.
+
 [Architecture](#system-architecture) · [Quick start](#quick-start) · [Verification](#verification) · [Documentation](#documentation) · [License](LICENSE)
 
 Maintainer: [Pooja Kiran](https://github.com/poojakira) · [Engineering portfolio](https://poojakira.github.io/Pooja_Kiran_Portfolio_Website/)
@@ -178,12 +180,22 @@ ATT&CK mapping is an **optional library component**, not part of the default sca
 
 The implementation lives under `scanner/attack_mapping/` and requires the optional [`attack-v19-core`](https://github.com/poojakira/attack-v19-core) dependency. The current enricher covers **10 finding families** through `ATTACKEnricher._rule_table`; it does not map every possible scanner finding.
 
-Install the optional dependency and export an ATT&CK Navigator layer:
+The optional extra uses Git and an immutable Core commit. Install it from the repository root, download the verified MITRE data and create a Navigator layer through the Python API. Git and network access are needed for setup.
 
 ```bash
 pip install -e ".[attack]"
-python -m scanner.attack_mapping.reporter --output navigator_layer.json
+python -m attack_v19_core.download
+python - <<'PY'
+from attack_v19_core import ATTACKIndex, ATTACKLoader
+from scanner.attack_mapping.enricher import ATTACKEnricher
+from scanner.attack_mapping.reporter import NavigatorLayerReporter
+
+mappings = ATTACKEnricher(ATTACKIndex(ATTACKLoader())).enrich("dependency_confusion", {"confidence": 0.8})
+open("navigator_layer.json", "w").write(NavigatorLayerReporter().generate("my-model", mappings))
+PY
 ```
+
+Check that `navigator_layer.json` includes T1195.001 for `dependency_confusion`.
 
 Selected mappings include supply-chain compromise, unsafe Python execution, impersonation, dependency confusion, credential exposure, and model-card or tokenizer manipulation. See the implementation and tests for the exact current mapping table.
 
