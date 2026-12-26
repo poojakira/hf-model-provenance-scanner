@@ -80,7 +80,8 @@ jobs:
           python -m pip install --upgrade pip
           pip install pyright==${{ env.PYRIGHT_VERSION }}
           pip install -e ".[dev,service,attack]"
-          attack-v19-download
+          python -m pip check
+          attack-v19-download || (sleep 5 && attack-v19-download)
 
       - name: Run Pyright
         run: |
@@ -188,7 +189,8 @@ jobs:
           python -m pip install --upgrade pip
           pip install pytest pytest-cov
           pip install -e ".[dev,service,attack]"
-          attack-v19-download
+          python -m pip check
+          attack-v19-download || (sleep 5 && attack-v19-download)
 
       - name: Run tests with coverage
         run: |
