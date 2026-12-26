@@ -6,6 +6,8 @@
 
 Model artifacts are software supply-chain inputs. This scanner makes supported repository files, serialization formats, loader code, dependencies and provenance indicators inspectable through a non-executing static analysis path. It combines structured binary parsing with code analysis and temporal comparison to produce findings for engineering review and CI.
 
+**Product brief:** [docs/PRODUCT.md](docs/PRODUCT.md) covers the reviewer journey from artifact to decision, which risks are in and out of scope, and the roadmap. A clean scan is not proof that a model is safe. Status: release assessment PARTIAL; independent closing review BLOCKED.
+
 [Architecture](#system-architecture) · [Quick start](#quick-start) · [Verification](#verification) · [Documentation](#documentation) · [License](LICENSE)
 
 Maintainer: [Pooja Kiran](https://github.com/poojakira) · [Engineering portfolio](https://poojakira.github.io/Pooja_Kiran_Portfolio_Website/)
@@ -178,12 +180,23 @@ ATT&CK mapping is an **optional library component**, not part of the default sca
 
 The implementation lives under `scanner/attack_mapping/` and requires the optional [`attack-v19-core`](https://github.com/poojakira/attack-v19-core) dependency. The current enricher covers **10 finding families** through `ATTACKEnricher._rule_table`; it does not map every possible scanner finding.
 
-Install the optional dependency and export an ATT&CK Navigator layer:
+`attack-v19-core` is not published on PyPI, so `pip install -e ".[attack]"` cannot resolve it. Install it from a pinned Git commit, download the ATT&CK data, then build a Navigator layer from Python. `scanner.attack_mapping.reporter` is a library module, not a CLI.
 
 ```bash
-pip install -e ".[attack]"
-python -m scanner.attack_mapping.reporter --output navigator_layer.json
+pip install "attack-v19-core @ git+https://github.com/poojakira/attack-v19-core.git@471072af019ca2f170a5f50020f4d0ddcf4ccac0"
+pip install -e .
+python -m attack_v19_core.download
+python - <<'PY'
+from attack_v19_core import ATTACKIndex, ATTACKLoader
+from scanner.attack_mapping.enricher import ATTACKEnricher
+from scanner.attack_mapping.reporter import NavigatorLayerReporter
+
+mappings = ATTACKEnricher(ATTACKIndex(ATTACKLoader())).enrich("dependency_confusion", {"confidence": 0.8})
+open("navigator_layer.json", "w").write(NavigatorLayerReporter().generate("my-model", mappings))
+PY
 ```
+
+Verified December 25, 2026: the four `tests/test_attack_mapping.py` tests pass with this install; `dependency_confusion` maps to T1195.001.
 
 Selected mappings include supply-chain compromise, unsafe Python execution, impersonation, dependency confusion, credential exposure, and model-card or tokenizer manipulation. See the implementation and tests for the exact current mapping table.
 
