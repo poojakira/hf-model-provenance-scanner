@@ -192,7 +192,7 @@ jobs:
 
       - name: Run tests with coverage
         run: |
-          pytest tests/ -v --tb=short -p pytest_cov \
+          python -m pytest tests/ -v --tb=short -p pytest_cov \
             --cov=scanner \
             --cov-report=term-missing \
             --cov-report=xml:coverage.xml \
