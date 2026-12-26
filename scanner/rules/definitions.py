@@ -372,8 +372,8 @@ RULES: dict[str, Rule] = {
         "HFS-055",
         "safetensors-malformed",
         Severity.MEDIUM,
-        "SafeTensors file has invalid structure (bad header size, corrupt JSON, truncated data)",
-        "The file is not a valid SafeTensors file. Do not load it. Obtain the model from a verified source.",
+        "SafeTensors structure is malformed or cannot be fully assessed",
+        "Review the tensor format, dimensions and payload boundaries before use.",
         "CWE-20",
         ["safetensors", "integrity"],
     ),
@@ -1421,4 +1421,4 @@ def get_rule(rule_id: str) -> Rule:
 # elevated to INDETERMINATE (never COMPLETE / CLEAN). This closes the
 # "corrupt/truncated pickle -> silent clean" gap: an unanalyzable stream is
 # treated as unknown-risk, not safe.
-INDETERMINATE_RULE_IDS: frozenset[str] = frozenset({"HFS-096"})
+INDETERMINATE_RULE_IDS: frozenset[str] = frozenset({"HFS-096", "HFS-055"})

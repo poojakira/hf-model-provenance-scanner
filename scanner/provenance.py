@@ -45,7 +45,7 @@ def verify_local_signatures(root: str) -> list:
     Returns findings for failures or unavailable verifiers.
     """
     findings: list[Finding] = []
-    if not os.path.isdir(root):
+    if os.path.islink(root) or not os.path.isdir(root):
         return findings
 
     sig_files: list[str] = []
@@ -87,7 +87,27 @@ def verify_local_signatures(root: str) -> list:
                 artifact_path = sf[: -len(ext)]
                 break
 
-        if not os.path.exists(artifact_path):
+        if (
+            artifact_path == sf
+            or os.path.islink(sf)
+            or os.path.islink(artifact_path)
+            or not os.path.isfile(sf)
+            or not os.path.isfile(artifact_path)
+        ):
+            rule = get_rule("HFS-039")
+            findings.append(
+                Finding(
+                    "HFS-039",
+                    rule.severity,
+                    sf,
+                    0,
+                    0,
+                    rule.description,
+                    "Detached verification requires two regular files in the scan tree",
+                    rule.remediation,
+                    rule.cwe,
+                )
+            )
             continue
 
         try:
