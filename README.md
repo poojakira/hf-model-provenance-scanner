@@ -180,11 +180,10 @@ ATT&CK mapping is an **optional library component**, not part of the default sca
 
 The implementation lives under `scanner/attack_mapping/` and requires the optional [`attack-v19-core`](https://github.com/poojakira/attack-v19-core) dependency. The current enricher covers **10 finding families** through `ATTACKEnricher._rule_table`; it does not map every possible scanner finding.
 
-`attack-v19-core` is not published on PyPI, so `pip install -e ".[attack]"` cannot resolve it. Install it from a pinned Git commit, download the ATT&CK data, then build a Navigator layer from Python. `scanner.attack_mapping.reporter` is a library module, not a CLI.
+The optional extra uses Git and an immutable Core commit. Install it from the repository root, download the verified MITRE data and create a Navigator layer through the Python API. Git and network access are needed for setup.
 
 ```bash
-pip install "attack-v19-core @ git+https://github.com/poojakira/attack-v19-core.git@471072af019ca2f170a5f50020f4d0ddcf4ccac0"
-pip install -e .
+pip install -e ".[attack]"
 python -m attack_v19_core.download
 python - <<'PY'
 from attack_v19_core import ATTACKIndex, ATTACKLoader
@@ -196,7 +195,7 @@ open("navigator_layer.json", "w").write(NavigatorLayerReporter().generate("my-mo
 PY
 ```
 
-Verified December 25, 2026: the four `tests/test_attack_mapping.py` tests pass with this install; `dependency_confusion` maps to T1195.001.
+Check that `navigator_layer.json` includes T1195.001 for `dependency_confusion`.
 
 Selected mappings include supply-chain compromise, unsafe Python execution, impersonation, dependency confusion, credential exposure, and model-card or tokenizer manipulation. See the implementation and tests for the exact current mapping table.
 

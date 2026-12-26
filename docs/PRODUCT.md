@@ -43,10 +43,10 @@ The scanner never deserializes the model or imports its code. That lets a review
 
 ## Finding during this review: ATT&CK mapping install path was broken
 
-- The README said `pip install -e ".[attack]"`. That cannot work: `attack-v19-core` is not on PyPI (HTTP 404, December 25, 2026), so the extra has no distribution to resolve.
-- The README's `python -m scanner.attack_mapping.reporter --output ...` command writes nothing, because the module has no CLI entry point.
+- The README said `pip install -e ".[attack]"`. On the December 25 baseline this failed because `attack-v19-core` is not on PyPI (HTTP 404, December 25, 2026), so the extra has no distribution to resolve.
+- The former README's `python -m scanner.attack_mapping.reporter --output ...` command writes nothing, because the module has no CLI entry point.
 - Corrected in this change. The README now shows a pinned Git install and a short Python example. With that install, the four ATT&CK mapping tests pass.
-- The `[attack]` extra in `pyproject.toml` is unchanged and still unresolvable. Fixing it means either publishing attack-v19-core or changing the extra to a direct URL, which is a packaging decision for the owner.
+- This candidate resolves the extra from a fixed Git commit and tests the installed library with pinned data.
 
 ## Requirements
 
@@ -65,7 +65,7 @@ The scanner never deserializes the model or imports its code. That lets a review
 | --- | --- | --- |
 | Reviewer-journey regression test and brief | Outcomes were documented without a pinned test | **Shipped (this change)** |
 | Working ATT&CK mapping instructions | Documented install and export commands failed | **Shipped (this change)** |
-| Resolvable `[attack]` extra | Extra cannot install | Planned (owner decision: publish or use a direct reference) |
+| Resolvable `[attack]` extra | Git must be installed | Implemented using a direct immutable reference |
 | Independent closing security review | Required to move past PARTIAL | Blocked |
 | Benign-model false-positive benchmark | Fixture results are not a field rate | Planned |
 | Behavioral or backdoor analysis | n/a | Out of scope |
