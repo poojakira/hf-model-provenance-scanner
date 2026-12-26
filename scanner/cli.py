@@ -2,6 +2,7 @@ import argparse
 import hashlib
 import json
 import os
+import stat
 import sys
 import time
 
@@ -192,6 +193,25 @@ def _is_binary_model(file_path: str) -> bool:
     return file_path.lower().endswith(BINARY_MODEL_EXTENSIONS)
 
 
+def _read_regular(path: str, limit: int) -> bytes:
+    """Reject links and non-regular files and check the limit on the opened file."""
+    if limit < 0 or not stat.S_ISREG(os.lstat(path).st_mode):
+        raise OSError("Unsupported file type or invalid read limit")
+    flags = (
+        os.O_RDONLY
+        | getattr(os, "O_BINARY", 0)
+        | getattr(os, "O_NOFOLLOW", 0)
+        | getattr(os, "O_NONBLOCK", 0)
+    )
+    with os.fdopen(os.open(path, flags), "rb") as handle:
+        if not stat.S_ISREG(os.fstat(handle.fileno()).st_mode):
+            raise OSError("Expected a regular file")
+        data = handle.read(limit + 1)
+        if len(data) > limit:
+            raise OSError("File exceeds the configured byte limit")
+        return data
+
+
 def scan_local(
     result: ScanResult, target: str, config: dict, max_binary_mb: int = 100
 ) -> tuple[dict[str, bytes], dict[str, bytes], dict[str, tuple[str, int]]]:
@@ -205,6 +225,12 @@ def scan_local(
     sboms: dict[str, bytes] = {}
     file_hashes: dict[str, tuple[str, int]] = {}
 
+    if os.path.islink(target):
+        result.files_skipped += 1
+        result.findings.append(
+            make_finding("HFS-098", file_path=target, evidence="Symbolic link skipped")
+        )
+        return {}, {}, {}
     if os.path.isdir(target):
         files_to_scan = walk_files(target, max_size_kb=max_size_kb)
     elif os.path.exists(target):
@@ -244,8 +270,7 @@ def scan_local(
             )
             continue
         try:
-            with open(file_path, "rb") as f:
-                data = f.read()
+            data = _read_regular(file_path, max_size_kb * 1024)
         except OSError as exc:
             result.files_skipped += 1
             result.findings.append(make_finding("HFS-098", file_path=file_path, evidence=str(exc)))
@@ -285,8 +310,7 @@ def scan_local(
                     )
                 )
                 continue
-            with open(file_path, "rb") as f:
-                data = f.read()
+            data = _read_regular(file_path, max_binary_bytes)
         except OSError as exc:
             result.files_skipped += 1
             result.findings.append(make_finding("HFS-098", file_path=file_path, evidence=str(exc)))

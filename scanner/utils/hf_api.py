@@ -23,6 +23,7 @@ add them here after verification from huggingface.co documentation.
 import json
 import logging
 import random
+import re
 import threading
 import time
 import urllib.error
@@ -189,6 +190,10 @@ class _TokenBucket:
             return needed / self.rate
 
 
+def _valid_sha(value: object) -> bool:
+    return isinstance(value, str) and re.fullmatch("[0-9a-fA-F]{40}", value) is not None
+
+
 class HFApiClient:
     """Lightweight Hugging Face Hub API client with security-hardened redirect handling.
 
@@ -330,7 +335,7 @@ class HFApiClient:
 
         # The API returns the resolved sha in the top-level 'sha' field
         sha = info.get("sha", "")
-        if not sha or len(sha) != 40 or not all(c in "0123456789abcdef" for c in sha.lower()):
+        if not _valid_sha(sha):
             raise RuntimeError(
                 f"HF API did not return a valid commit SHA for {repo_id}@{revision}: {sha!r}. "
                 "Cannot proceed with immutable-revision scan."
@@ -339,6 +344,8 @@ class HFApiClient:
 
     def get_model_card(self, repo_id: str, commit_sha: str) -> str:
         """Fetch the model card at a specific immutable commit SHA."""
+        if not _valid_sha(commit_sha):
+            raise ValueError("Model cards require an immutable commit SHA")
         url = f"{self.BASE}/{repo_id}/raw/{commit_sha}/README.md"
         return self._request(url).decode("utf-8", errors="replace")
 
@@ -353,7 +360,7 @@ class HFApiClient:
             40-char immutable commit SHA from resolve_to_commit_sha().
             MUST be a commit SHA, not a branch name.
         """
-        if not commit_sha or len(commit_sha) != 40:
+        if not _valid_sha(commit_sha):
             raise ValueError(
                 f"list_repo_files requires a 40-char commit SHA; got {commit_sha!r}. "
                 "Call resolve_to_commit_sha() first."
@@ -372,11 +379,19 @@ class HFApiClient:
             40-char immutable commit SHA. MUST NOT be 'main' or a branch name.
             Passing a branch name raises ValueError to prevent TOCTOU.
         """
-        if not commit_sha or len(commit_sha) != 40:
+        if not _valid_sha(commit_sha):
             raise ValueError(
                 f"download_file requires a 40-char commit SHA; got {commit_sha!r}. "
                 "Using branch names creates a TOCTOU vulnerability. "
                 "Call resolve_to_commit_sha() first."
             )
+        if (
+            not isinstance(filename, str)
+            or "\\" in filename
+            or any(part in ("", ".", "..") for part in filename.split("/"))
+            or any(ord(c) < 32 for c in filename)
+        ):
+            raise ValueError("Expected a relative repository filename")
+        filename = urllib.parse.quote(filename, safe="/")
         url = f"{self.BASE}/{repo_id}/resolve/{commit_sha}/{filename}"
         return self._request(url, max_bytes=MAX_DOWNLOAD_BYTES)
