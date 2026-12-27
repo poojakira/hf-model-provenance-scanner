@@ -165,6 +165,7 @@ def _capture(process: subprocess.Popen, payload: bytes, timeout: float) -> tuple
 
 def _strict_json(data):
     """Decode the bounded parent/worker wire format without ambiguous values."""
+
     def unique(pairs):
         result = {}
         for key, value in pairs:
@@ -193,6 +194,8 @@ def validate_worker_result(result: object, request: dict) -> dict:
         raise ValueError("Worker response must be an object")
     if result.get("error"):
         return {"status": "UNKNOWN", "error": "Worker reported failure", "files": []}
+    if set(result) != {"containment", "files"}:
+        raise ValueError("Unexpected worker metadata")
     files = result.get("files")
     if not isinstance(files, list) or len(files) != len(request["files"]):
         raise ValueError("Worker response does not cover each requested artifact")
@@ -220,6 +223,25 @@ def validate_worker_result(result: object, request: dict) -> dict:
             ):
                 raise ValueError("Worker unknown evidence inconsistent")
         else:
+            if set(item) != {
+                "name",
+                "size",
+                "sha256",
+                "status",
+                "format",
+                "structures",
+                "structure_sha256",
+                "findings",
+            }:
+                raise ValueError("Unexpected assessed metadata")
+            suffix = supplied["name"].rsplit(".", 1)[-1].lower()
+            expected = {"py": "python-source", "gguf": "gguf", "safetensors": "safetensors"}.get(
+                suffix
+            )
+            if suffix in {"pkl", "pickle", "pt", "pth", "bin", "ckpt", "joblib"}:
+                expected = "pickle"
+            if expected is None or item.get("format") != expected:
+                raise ValueError("Unexpected worker format")
             findings = item.get("findings")
             structure = item.get("structures")
             if (
@@ -227,7 +249,31 @@ def validate_worker_result(result: object, request: dict) -> dict:
                 or not isinstance(structure, dict)
                 or ("header" in structure and not isinstance(structure["header"], dict))
                 or not isinstance(findings, list)
-                or any(not isinstance(finding, dict) for finding in findings)
+                or any(
+                    not isinstance(finding, dict)
+                    or finding.get("file_path") != supplied["name"]
+                    or not isinstance(finding.get("rule_id"), str)
+                    or not finding["rule_id"]
+                    or finding.get("severity") not in ("critical", "high", "medium", "low", "info")
+                    or not isinstance(finding.get("message"), str)
+                    for finding in findings
+                )
+                or (
+                    expected == "python-source"
+                    and (
+                        structure.get("source_sha256") != sha(data)
+                        or not isinstance(structure.get("nodes"), list)
+                    )
+                )
+                or (expected == "pickle" and not isinstance(structure.get("opcodes"), list))
+                or (expected == "safetensors" and not isinstance(structure.get("header"), dict))
+                or (
+                    expected == "gguf"
+                    and (
+                        not isinstance(structure.get("metadata"), dict)
+                        or not isinstance(structure.get("tensors"), list)
+                    )
+                )
                 or (status == "CONCERNS") != bool(findings)
                 or item.get("error")
                 or item.get("structure_sha256")

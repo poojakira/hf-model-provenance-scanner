@@ -458,13 +458,17 @@ def test_worker_response_rejects_inconsistent_findings():
     with pytest.raises(ValueError):
         validate_worker_result(result, request)
 
-@pytest.mark.parametrize("raw", [
-    b'{"files":[],"files":[]}',
-    b'{"nested":{"x":1,"x":2}}',
-    b'{"value":NaN}',
-    b'{"value":Infinity}',
-    b'{"value":1e999}',
-])
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        b'{"files":[],"files":[]}',
+        b'{"nested":{"x":1,"x":2}}',
+        b'{"value":NaN}',
+        b'{"value":Infinity}',
+        b'{"value":1e999}',
+    ],
+)
 def test_parent_wire_json_rejects_ambiguous_values(raw):
     from scanner.workbench.server import _strict_json
 
@@ -478,8 +482,11 @@ def test_unknown_worker_evidence_cannot_supply_comparison_structures():
 
     request = {"files": [item("a.py", b"pass")]}
     evidence = {
-        "name": "a.py", "size": 4, "sha256": hashlib.sha256(b"pass").hexdigest(),
-        "status": "UNKNOWN", "error": "Incomplete analysis",
+        "name": "a.py",
+        "size": 4,
+        "sha256": hashlib.sha256(b"pass").hexdigest(),
+        "status": "UNKNOWN",
+        "error": "Incomplete analysis",
     }
     result = {
         "containment": "Linux seccomp syscall allowlist + no_new_privs + RLIMIT",
@@ -489,3 +496,22 @@ def test_unknown_worker_evidence_cannot_supply_comparison_structures():
     evidence["structures"] = {"header": []}
     with pytest.raises(ValueError, match="unknown evidence"):
         validate_worker_result(result, request)
+
+
+def test_metadata_and_findings_cannot_contradict_input():
+    import copy
+
+    request = {"files": [item("sample.py", b"pass")]}
+    valid = run_worker(request)
+    assert valid["files"][0]["format"] == "python-source"
+    for invalid in (
+        {"format": "gguf"},
+        {"status": "CONCERNS", "findings": [{}]},
+        {"error": ""},
+    ):
+        changed = copy.deepcopy(valid)
+        changed["files"][0].update(invalid)
+        with pytest.raises(ValueError):
+            validate_worker_result(changed, request)
+    with pytest.raises(ValueError):
+        validate_worker_result({**valid, "status": "UNKNOWN"}, request)
