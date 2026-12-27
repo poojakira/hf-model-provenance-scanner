@@ -556,7 +556,13 @@ def main(argv=None):
             artifacts.update(local_artifacts)
             sboms.update(local_sboms)
             all_file_hashes.update(local_hashes)
-            result.findings.extend(verify_local_signatures(args.target))
+            result.findings.extend(
+                verify_local_signatures(
+                    args.target,
+                    expected_hashes=local_hashes,
+                    max_artifact_bytes=args.max_binary_mb * 1024 * 1024,
+                )
+            )
 
         result.findings.extend(verify_sbom_artifacts(sboms, artifacts))
 
