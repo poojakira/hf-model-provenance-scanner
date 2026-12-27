@@ -106,3 +106,29 @@ def test_enforcing_an_incomplete_layout_is_indeterminate(tmp_path, capsys):
     code = main([str(tmp_path), "--mode", "local", "--format", "json", "--enforce"])
     assert code != 0
     assert json.loads(capsys.readouterr().out)["completeness"] == "INDETERMINATE"
+
+
+def test_ancestor_link_and_replaced_leaf_are_not_read(tmp_path, monkeypatch):
+    import os
+    from scanner.cli import _read_regular
+
+    real = tmp_path / "real"
+    real.mkdir()
+    leaf = real / "data.bin"
+    leaf.write_bytes(b"original")
+    alias = tmp_path / "alias"
+    alias.symlink_to(real, target_is_directory=True)
+    with pytest.raises(OSError):
+        _read_regular(str(alias / leaf.name), 100)
+    original = os.fstat
+    replacement = real / "other"
+    replacement.write_bytes(b"changed")
+
+    def swapped(fd):
+        if replacement.exists():
+            replacement.replace(leaf)
+        return original(fd)
+
+    monkeypatch.setattr(os, "fstat", swapped)
+    with pytest.raises(OSError):
+        _read_regular(str(leaf), 100)
