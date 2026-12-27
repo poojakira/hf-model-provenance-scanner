@@ -57,6 +57,9 @@ def read_regular_file(root: str, path: str, limit: int) -> bytes:
                 child = os.open(part, directory_flags, dir_fd=parent)
                 os.close(parent)
                 parent = child
+            entry = os.stat(relative.name, dir_fd=parent, follow_symlinks=False)
+            if not stat.S_ISREG(entry.st_mode):
+                raise ValueError("Expected a regular file")
             fd = os.open(relative.name, flags | os.O_NOFOLLOW, dir_fd=parent)
         finally:
             os.close(parent)
@@ -79,11 +82,20 @@ def read_regular_file(root: str, path: str, limit: int) -> bytes:
 
     with os.fdopen(fd, "rb") as stream:
         info = os.fstat(stream.fileno())
-        if not stat.S_ISREG(info.st_mode):
+        if not os.path.samestat(entry, info) or not stat.S_ISREG(info.st_mode):
             raise ValueError("Expected a regular file")
         if info.st_size > limit:
             raise ValueError("File exceeds scan byte limit")
         data = stream.read(limit + 1)
         if len(data) > limit:
             raise ValueError("File exceeds scan byte limit")
+        final = os.fstat(stream.fileno())
+        current = os.lstat(root_path / relative)
+        if (
+            not os.path.samestat(info, current)
+            or len(data) != info.st_size
+            or info.st_ctime_ns != final.st_ctime_ns
+            or info.st_mtime_ns != final.st_mtime_ns
+        ):
+            raise ValueError("File changed during inspection")
         return data

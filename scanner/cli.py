@@ -2,7 +2,7 @@ import argparse
 import hashlib
 import json
 import os
-import stat
+from pathlib import Path
 import sys
 import time
 
@@ -42,10 +42,10 @@ from scanner.provenance import (
 from scanner.risk import compute_risk
 from scanner.rules.definitions import INDETERMINATE_RULE_IDS, get_rule
 from scanner.runtime_policy import format_runtime_policy
-from scanner.utils.file_filter import walk_files
+from scanner.utils.file_filter import read_regular_file, walk_files
 from scanner.utils.hf_api import HFApiClient
 
-SCANNER_VERSION = "0.2.0"
+SCANNER_VERSION = "0.3.0"
 SCRIPT_EXTENSIONS = (".sh", ".bat", ".ps1", ".cmd")
 CONFIG_EXTENSIONS = (".json",)
 PYTHON_EXTENSIONS = (".py",)
@@ -194,22 +194,13 @@ def _is_binary_model(file_path: str) -> bool:
 
 
 def _read_regular(path: str, limit: int) -> bytes:
-    """Reject links and non-regular files and check the limit on the opened file."""
-    if limit < 0 or not stat.S_ISREG(os.lstat(path).st_mode):
-        raise OSError("Unsupported file type or invalid read limit")
-    flags = (
-        os.O_RDONLY
-        | getattr(os, "O_BINARY", 0)
-        | getattr(os, "O_NOFOLLOW", 0)
-        | getattr(os, "O_NONBLOCK", 0)
-    )
-    with os.fdopen(os.open(path, flags), "rb") as handle:
-        if not stat.S_ISREG(os.fstat(handle.fileno()).st_mode):
-            raise OSError("Expected a regular file")
-        data = handle.read(limit + 1)
-        if len(data) > limit:
-            raise OSError("File exceeds the configured byte limit")
-        return data
+    """Walk from the filesystem anchor so ancestors of the target are checked too."""
+    if limit < 0 or ".." in Path(path).parts:
+        raise OSError("Invalid path or read limit")
+    try:
+        return read_regular_file(Path(os.path.abspath(path)).anchor, path, limit)
+    except ValueError as exc:
+        raise OSError("Incomplete or unsafe local read") from exc
 
 
 def scan_local(
