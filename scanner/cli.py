@@ -2,9 +2,9 @@ import argparse
 import hashlib
 import json
 import os
-from pathlib import Path
 import sys
 import time
+from pathlib import Path
 
 from scanner.aibom_generator import format_aibom
 from scanner.analyzer.ast_visitor import analyze_python_source
