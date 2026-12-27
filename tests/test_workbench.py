@@ -310,7 +310,7 @@ def test_static_structure_object_evidence_and_parser_boundaries():
     ],
 )
 def test_parent_bounds_real_flooding_timeout_and_reaps(code, exception):
-    from scanner.workbench.server import _capture
+    from scanner.workbench.server import LIMITS, _capture
 
     with subprocess.Popen(
         [sys.executable, "-c", code],
@@ -319,8 +319,14 @@ def test_parent_bounds_real_flooding_timeout_and_reaps(code, exception):
         stderr=subprocess.PIPE,
         start_new_session=True,
     ) as process:
-        with pytest.raises(exception):
-            _capture(process, b"", 0.4)
+        if exception is ValueError:
+            # Exercise the byte cap under the real worker deadline. The short
+            # hang test below can expire during interpreter startup on busy CI.
+            with pytest.raises(ValueError, match="Worker output limit exceeded"):
+                _capture(process, b"", LIMITS["wall_seconds"])
+        else:
+            with pytest.raises(subprocess.TimeoutExpired):
+                _capture(process, b"", 0.4)
         assert process.poll() is not None
     assert scan("recovery.py", b"pass")["status"] == "NO_PATTERN_FOUND"
 
