@@ -13,7 +13,15 @@ from pathlib import Path
 
 import pytest
 
-from scanner.workbench.server import LIMITS, Server, provenance, report, run_worker, validate
+from scanner.workbench.server import (
+    LIMITS,
+    Server,
+    provenance,
+    report,
+    run_worker,
+    validate,
+    validate_worker_result,
+)
 from scanner.workbench.worker import MAX_FILE, structure
 
 
@@ -425,3 +433,59 @@ def test_installed_location_cannot_inherit_unrelated_git(tmp_path, monkeypatch):
     monkeypatch.setattr(server, "__file__", str(package / "server.py"))
     result = server.provenance()
     assert result["commit"] == result["source_state"] == "UNKNOWN"
+
+
+@pytest.mark.parametrize("result", [None, [], {}, {"files": []}, {"files": [None]}])
+def test_incomplete_worker_response_cannot_be_assessed(result):
+    with pytest.raises(ValueError):
+        validate_worker_result(result, {"files": [item("a.py", b"pass")]})
+
+
+def test_worker_response_must_bind_to_actual_requested_bytes():
+    request = {"files": [item("a.py", b"pass")]}
+    result = run_worker(request)
+    assert result["files"][0]["status"] != "UNKNOWN"
+    result["files"][0]["sha256"] = "0" * 64
+    with pytest.raises(ValueError):
+        validate_worker_result(result, request)
+
+
+def test_worker_response_rejects_inconsistent_findings():
+    request = {"files": [item("a.py", b"pass")]}
+    result = run_worker(request)
+    result["files"][0]["status"] = "CONCERNS"
+    result["files"][0]["findings"] = []
+    with pytest.raises(ValueError):
+        validate_worker_result(result, request)
+
+@pytest.mark.parametrize("raw", [
+    b'{"files":[],"files":[]}',
+    b'{"nested":{"x":1,"x":2}}',
+    b'{"value":NaN}',
+    b'{"value":Infinity}',
+    b'{"value":1e999}',
+])
+def test_parent_wire_json_rejects_ambiguous_values(raw):
+    from scanner.workbench.server import _strict_json
+
+    with pytest.raises(ValueError):
+        _strict_json(raw)
+    assert _strict_json(b'{"value":1.25}') == {"value": 1.25}
+
+
+def test_unknown_worker_evidence_cannot_supply_comparison_structures():
+    import hashlib
+
+    request = {"files": [item("a.py", b"pass")]}
+    evidence = {
+        "name": "a.py", "size": 4, "sha256": hashlib.sha256(b"pass").hexdigest(),
+        "status": "UNKNOWN", "error": "Incomplete analysis",
+    }
+    result = {
+        "containment": "Linux seccomp syscall allowlist + no_new_privs + RLIMIT",
+        "files": [evidence],
+    }
+    assert validate_worker_result(result, request) == result
+    evidence["structures"] = {"header": []}
+    with pytest.raises(ValueError, match="unknown evidence"):
+        validate_worker_result(result, request)

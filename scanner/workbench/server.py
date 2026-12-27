@@ -5,6 +5,7 @@ import base64
 import hashlib
 import hmac
 import json
+import math
 import os
 import re
 import secrets
@@ -162,10 +163,85 @@ def _capture(process: subprocess.Popen, payload: bytes, timeout: float) -> tuple
             stream.close()
 
 
+def _strict_json(data):
+    """Decode the bounded parent/worker wire format without ambiguous values."""
+    def unique(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError("Duplicate JSON key")
+            result[key] = value
+        return result
+
+    def finite(value):
+        number = float(value)
+        if not math.isfinite(number):
+            raise ValueError("Non-finite JSON number")
+        return number
+
+    def reject_constant(value):
+        raise ValueError("Non-finite JSON constant")
+
+    return json.loads(
+        data, object_pairs_hook=unique, parse_float=finite, parse_constant=reject_constant
+    )
+
+
+def validate_worker_result(result: object, request: dict) -> dict:
+    """Reject missing, malformed or misbound worker evidence before presentation."""
+    if not isinstance(result, dict):
+        raise ValueError("Worker response must be an object")
+    if result.get("error"):
+        return {"status": "UNKNOWN", "error": "Worker reported failure", "files": []}
+    files = result.get("files")
+    if not isinstance(files, list) or len(files) != len(request["files"]):
+        raise ValueError("Worker response does not cover each requested artifact")
+    if result.get("containment") != "Linux seccomp syscall allowlist + no_new_privs + RLIMIT":
+        raise ValueError("Worker containment evidence missing")
+    for item, supplied in zip(files, request["files"]):
+        data = base64.b64decode(supplied["data"], validate=True)
+        if not isinstance(item, dict) or (
+            item.get("name") != supplied["name"]
+            or type(item.get("size")) is not int
+            or item["size"] != len(data)
+            or item.get("sha256") != sha(data)
+        ):
+            raise ValueError("Worker artifact binding mismatch")
+        status = item.get("status")
+        if status not in ("UNKNOWN", "CONCERNS", "NO_PATTERN_FOUND"):
+            raise ValueError("Worker status invalid")
+        if status == "UNKNOWN":
+            # Unknown evidence must not supply apparently assessed structures
+            # that report() could otherwise compare or render as valid.
+            if (
+                not isinstance(item.get("error"), str)
+                or not item["error"]
+                or set(item) - {"name", "size", "sha256", "status", "error"}
+            ):
+                raise ValueError("Worker unknown evidence inconsistent")
+        else:
+            findings = item.get("findings")
+            structure = item.get("structures")
+            if (
+                not isinstance(item.get("format"), str)
+                or not isinstance(structure, dict)
+                or ("header" in structure and not isinstance(structure["header"], dict))
+                or not isinstance(findings, list)
+                or any(not isinstance(finding, dict) for finding in findings)
+                or (status == "CONCERNS") != bool(findings)
+                or item.get("error")
+                or item.get("structure_sha256")
+                != sha(json.dumps(structure, sort_keys=True, allow_nan=False).encode())
+            ):
+                raise ValueError("Worker finding evidence inconsistent")
+    return result
+
+
 def run_worker(request: dict, timeout: float = 8) -> dict:
     # Fixed interpreter/module, fixed cwd, scrubbed environment; no operator command/paths.
-    payload = json.dumps(request, allow_nan=False).encode()
     try:
+        validate(request)
+        payload = json.dumps(request, allow_nan=False).encode()
         with subprocess.Popen(
             [sys.executable, "-m", "scanner.workbench.worker"],
             stdin=subprocess.PIPE,
@@ -182,14 +258,14 @@ def run_worker(request: dict, timeout: float = 8) -> dict:
                     "error": "Worker failed/resource limit/containment unavailable",
                     "files": [],
                 }
-        return json.loads(output)
+        return validate_worker_result(_strict_json(output), request)
     except subprocess.TimeoutExpired:
         return {
             "status": "UNKNOWN",
             "error": "Worker timed out and process group was terminated",
             "files": [],
         }
-    except (OSError, ValueError):
+    except (OSError, ValueError, TypeError, KeyError, RecursionError):
         return {
             "status": "UNKNOWN",
             "error": "Worker unavailable/invalid response/output limit",
@@ -390,7 +466,7 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("Incomplete request")
                 chunks.append(chunk)
                 remaining -= len(chunk)
-            request = json.loads(b"".join(chunks))
+            request = _strict_json(b"".join(chunks))
             validate(request)
             self.send(200, json.dumps(report(request, provenance())).encode())
         except (ValueError, TypeError, KeyError, RecursionError):
