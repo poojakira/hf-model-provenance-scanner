@@ -201,7 +201,7 @@ def validate_worker_result(result: object, request: dict) -> dict:
         raise ValueError("Worker response does not cover each requested artifact")
     if result.get("containment") != "Linux seccomp syscall allowlist + no_new_privs + RLIMIT":
         raise ValueError("Worker containment evidence missing")
-    for item, supplied in zip(files, request["files"]):
+    for item, supplied in zip(files, request["files"], strict=True):
         data = base64.b64decode(supplied["data"], validate=True)
         if not isinstance(item, dict) or (
             item.get("name") != supplied["name"]
