@@ -110,6 +110,7 @@ def test_enforcing_an_incomplete_layout_is_indeterminate(tmp_path, capsys):
 
 def test_ancestor_link_and_replaced_leaf_are_not_read(tmp_path, monkeypatch):
     import os
+
     from scanner.cli import _read_regular
 
     real = tmp_path / "real"
