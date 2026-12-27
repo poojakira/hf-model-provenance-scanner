@@ -5,6 +5,7 @@ import base64
 import hashlib
 import hmac
 import json
+import math
 import os
 import re
 import secrets
@@ -162,6 +163,30 @@ def _capture(process: subprocess.Popen, payload: bytes, timeout: float) -> tuple
             stream.close()
 
 
+def _strict_json(data):
+    """Decode the bounded parent/worker wire format without ambiguous values."""
+    def unique(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError("Duplicate JSON key")
+            result[key] = value
+        return result
+
+    def finite(value):
+        number = float(value)
+        if not math.isfinite(number):
+            raise ValueError("Non-finite JSON number")
+        return number
+
+    def reject_constant(value):
+        raise ValueError("Non-finite JSON constant")
+
+    return json.loads(
+        data, object_pairs_hook=unique, parse_float=finite, parse_constant=reject_constant
+    )
+
+
 def validate_worker_result(result: object, request: dict) -> dict:
     """Reject missing, malformed or misbound worker evidence before presentation."""
     if not isinstance(result, dict):
@@ -185,12 +210,22 @@ def validate_worker_result(result: object, request: dict) -> dict:
         status = item.get("status")
         if status not in ("UNKNOWN", "CONCERNS", "NO_PATTERN_FOUND"):
             raise ValueError("Worker status invalid")
-        if status != "UNKNOWN":
+        if status == "UNKNOWN":
+            # Unknown evidence must not supply apparently assessed structures
+            # that report() could otherwise compare or render as valid.
+            if (
+                not isinstance(item.get("error"), str)
+                or not item["error"]
+                or set(item) - {"name", "size", "sha256", "status", "error"}
+            ):
+                raise ValueError("Worker unknown evidence inconsistent")
+        else:
             findings = item.get("findings")
             structure = item.get("structures")
             if (
                 not isinstance(item.get("format"), str)
                 or not isinstance(structure, dict)
+                or ("header" in structure and not isinstance(structure["header"], dict))
                 or not isinstance(findings, list)
                 or any(not isinstance(finding, dict) for finding in findings)
                 or (status == "CONCERNS") != bool(findings)
@@ -223,7 +258,7 @@ def run_worker(request: dict, timeout: float = 8) -> dict:
                     "error": "Worker failed/resource limit/containment unavailable",
                     "files": [],
                 }
-        return validate_worker_result(json.loads(output), request)
+        return validate_worker_result(_strict_json(output), request)
     except subprocess.TimeoutExpired:
         return {
             "status": "UNKNOWN",
@@ -431,7 +466,7 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("Incomplete request")
                 chunks.append(chunk)
                 remaining -= len(chunk)
-            request = json.loads(b"".join(chunks))
+            request = _strict_json(b"".join(chunks))
             validate(request)
             self.send(200, json.dumps(report(request, provenance())).encode())
         except (ValueError, TypeError, KeyError, RecursionError):
