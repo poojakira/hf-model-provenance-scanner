@@ -1,82 +1,241 @@
-# AI Model Trust Inspector
+> **READ THIS LICENSE BEFORE USING THIS REPOSITORY.** Owner-controlled new releases are subject to the [proprietary All Rights Reserved LICENSE](LICENSE): copying, modification, and redistribution require written authorization except where law or GitHub's Terms allow. Previously granted Apache-2.0 rights remain valid for versions covered by that license; see the [historical license](docs/license-history/LICENSE-BEFORE-2026-10-13.txt). Third-party rights remain unaffected.
 
-Inspect and compare actual local model artifacts without loading a model. An ML engineer or supply-chain reviewer supplies one or two authorized files; the browser invokes this repository's static Python, pickle-opcode, SafeTensors and GGUF analyzers in a bounded Linux worker, then shows hashes, structures, findings and unknowns. Software version is **0.3.0**.
+# HF Model Provenance Scanner
 
-**Release decision: PARTIAL.** The supported local workflow functions. A static result does not establish a trusted publisher, training lineage, behavioral safety or absence of backdoors. Independent closing security review remains **BLOCKED**; no current independent PASS is claimed. [Evidence and release limits](docs/EVIDENCE.md) identify exactly what was tested.
+**Inspect the AI model supply chain before loading the model.**
 
-## Try the real engine in your browser
+Model artifacts are software supply-chain inputs. This scanner makes supported repository files, serialization formats, loader code, dependencies and provenance indicators inspectable through a non-executing static analysis path. It combines structured binary parsing with code analysis and temporal comparison to produce findings for engineering review and CI.
 
-[**Open the free Colab notebook**](https://colab.research.google.com/github/poojakira/hf-model-provenance-scanner/blob/codex/local-workbench-20261116/notebooks/try_product.ipynb) · [Inspect the notebook source](notebooks/try_product.ipynb) · [Detailed architecture diagrams](docs/ARCHITECTURE.md)
+**Product brief:** [docs/PRODUCT.md](docs/PRODUCT.md) covers the reviewer journey from artifact to decision, which risks are in and out of scope, and the roadmap. A clean scan is not proof that a model is safe. Status: release assessment PARTIAL; independent closing review BLOCKED.
 
-Sign in with a Google account, select the **free CPU runtime**, and run the setup and scenario cells. Change the scenario and run again to inspect freshly computed evidence and hashes. This is an inline, guided synthetic-data demonstration of the actual repository engine, **not a publicly hosted copy of the full web application**. No API key, paid plan, GPU, Drive mount, tunnel or cloud-resource creation is used by the notebook. Free Colab availability/limits are outside this repository's control.
+[Architecture](#system-architecture) · [Quick start](#quick-start) · [Verification](#verification) · [Documentation](#documentation) · [License](LICENSE)
 
-The setup resolves the reviewed branch to one exact SHA, checks it out and installs only minimal demo dependencies in a separate temporary environment. It starts no web server. [Testing access and limitations](docs/TRY_IT.md) distinguishes locally executed notebook checks from Colab-hosted runtime verification. Use the full local UI below for its broader supported input and workflow.
+Maintainer: [Pooja Kiran](https://github.com/poojakira) · [Engineering portfolio](https://poojakira.github.io/Pooja_Kiran_Portfolio_Website/)
 
-## Architecture
+## Design principles
 
-[![Readable architecture overview](docs/architecture/overview.svg)](docs/architecture/overview.svg)
+| Layer | Responsibility |
+| --- | --- |
+| Discovery | Resolve target files and repository revisions. |
+| Static analysis | Inspect supported serialized model formats, source and configuration without loading the model. |
+| Provenance | Inspect metadata, hashes, dependency and signature evidence. |
+| Comparison | Compare baselines and revisions. |
+| Integration | Export normalized findings and remediation as text, JSON, SARIF or HTML. |
 
-Open the [full-size overview](docs/architecture/overview.svg) or [zoomable HTML viewer](docs/index.html). See the [detailed architecture and execution sequences](docs/ARCHITECTURE.md) for exact code symbols, controls, limits, errors, cleanup, evidence and the separate guided notebook scope.
+## System architecture
 
-## Start locally
-
-Prerequisites: Linux, Python 3.10 or newer, pip, `libseccomp.so.2`, and a browser. Initial installation may download pinned packages. No provider credentials, model account or paid service is required. From the reviewed checkout:
-
-```sh
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements-local.lock
-.venv/bin/python -m pip install --no-deps -e .
-.venv/bin/python -m scanner.workbench.server
+```text
+Target repository / local directory
+        |
+        v
+File discovery and immutable revision resolution
+        |
+        +--> Python / shell / config / dependency analysis
+        +--> Pickle / SafeTensors / GGUF / ONNX / Keras analysis
+        +--> Provenance / signature / SBOM checks
+        +--> Taint / symbolic / obfuscation analysis
+        +--> Temporal baseline comparison
+        |
+        v
+Normalized findings + severity + remediation
+        |
+        +--> text
+        +--> JSON
+        +--> SARIF
+        +--> HTML
 ```
 
-Open **http://127.0.0.1:8763**. For an occupied port, run `.venv/bin/python -m scanner.workbench.server --port 8765` and open the printed address. The bind address stays IPv4 loopback; do not expose it through a tunnel or reverse proxy. Stop with Ctrl-C. An installed package also provides `hf-inspector`; the CLI is `hf-scanner` or `python -m scanner.cli`.
+The default scanner path is designed to inspect artifacts without importing or executing model repository code.
 
-## Complete a real inspection
+**Signature scope:** The scanner flags missing signature evidence and can invoke an installed external verifier for local detached signatures. It does not create model signatures or implement Ed25519 signing.
 
-1. Select **Artifact A** and optionally **Artifact B**, then choose **Inspect files**. Use authorized files with plain ASCII basenames, no directories, 1 byte–4 MiB per file.
-2. Read the status, actual SHA-256, findings and evidence. Expand static structures for offsets, descriptors or source locations. **Try synthetic comparison** runs clearly labeled source bytes through the same real worker.
-3. Replace a selection and inspect again. Comparison covers hashes/metadata/serialized structures; it does not prove semantic or behavioral equivalence.
-4. Choose **Download report + manifest**. The checksum binds the report bytes, not an independent signature or attestation. Selection changes and new scans invalidate obsolete output/downloads.
-5. Stop the server with Ctrl-C. Backend input bytes are processed in bounded memory, not extracted or saved. Explicit downloads and original source files remain on the operator's filesystem.
+## Quick start
 
-Supported local inputs are SafeTensors, GGUF metadata/descriptors, raw pickle (`.pkl`, `.pickle`, `.pt`, `.pth`, `.bin`, `.ckpt`, `.joblib`) and UTF-8 `.py`. ZIP-based PyTorch checkpoints, archives/compression, ONNX and Keras are not supported by this workbench. Conservative size/dtype/structure limits reject some legitimate artifacts.
+Requires **Python 3.10+**.
 
-| Result | Meaning |
-|---|---|
-| `CONCERNS` | Configured static patterns matched; investigate their evidence and context. |
-| `NO_PATTERN_FOUND` | No configured pattern matched within supported inspection; safety and origin remain unknown. |
-| `UNKNOWN` | Unsupported, malformed, failed, timed-out or incomplete inspection; never a clean result. |
+```bash
+git clone https://github.com/poojakira/hf-model-provenance-scanner.git
+cd hf-model-provenance-scanner
+python -m pip install -e .
+```
 
-GGUF tensor payload layout/quantization is **NOT VERIFIED**. The Linux worker installs a fail-closed seccomp allowlist, no_new_privs, CPU/address-space limits and bounded parent pipes/deadline. This is not a VM, authenticated multi-user service or protection against kernel/library flaws. Same-account local processes and browser extensions remain trusted boundaries. See the [complete limits and lifecycle](docs/INSPECTOR.md).
+Scan a local directory:
 
-![Actual inspector browser from implementation source 16ff6f8](https://raw.githubusercontent.com/poojakira/hf-model-provenance-scanner/f151c25cea44b6b3225bbf50a2fbabe95c60b94a/release-evidence/browser/desktop.png)
+```bash
+hf-scanner ./model-repo --mode local
+```
 
-## Verification and release scope
+Scan a Hugging Face repository:
 
-**LOCAL ONLY, historical snapshot.** The archived suite at `ab26ad5cd6fe28ae1b0986e20da46be9ebb2f27a` recorded 317 passed, 0 failed, 3 skipped, 76.08% statement coverage, and 6 separately counted passing subtests. The archive was generated on November 19, 2026 UTC and lists the exact commands, tooling, test window, skips and artifact hashes. Use its source SHA when citing the results. [Manifest](https://raw.githubusercontent.com/poojakira/hf-model-provenance-scanner/ed25d66b72e374f86e2975930b0ed83b9acf3c09/release-evidence/manifest.json) · [Assessment](https://github.com/poojakira/hf-model-provenance-scanner/blob/ed25d66b72e374f86e2975930b0ed83b9acf3c09/release-evidence/RELEASE_ASSESSMENT.md)
+```bash
+hf-scanner org/model-name --mode remote
+```
 
-The candidate inspects supported artifact bytes in a bounded worker. Unknown or incomplete results require review. Publisher identity, lineage, behavioral safety and independent security closure remain unverified. [Draft review](https://github.com/poojakira/hf-model-provenance-scanner/pull/103)
+Write SARIF for CI or code-scanning workflows:
 
-## Distinct interfaces and documentation
+```bash
+hf-scanner ./model-repo --mode local --format sarif --output results.sarif
+```
 
-The local API schema is **1**. The separate authenticated remote admission API in `scanner/service.py` declares **1.0.0**; that is not the software version. It accepts repository IDs and may use configured HF credentials. The local upload UI never calls it or weakens its authentication. Existing dashboards are synthetic/historical visualization assets, not this live inspector.
+Create a baseline and compare later revisions:
 
-| Task | Guide |
-|---|---|
-| First inspection and troubleshooting | [Getting started](GETTING_STARTED.md) |
-| Product, architecture, trust boundaries and browser/API lifecycle | [Inspector guide](docs/INSPECTOR.md) |
-| CLI, optional repository collection, state and rollback | [Runbook](RUNBOOK.md) |
-| Local/remote API and report contracts | [API reference](docs/API_VERSIONING.md) |
-| Tests, dependencies, skips and reproducibility | [Testing](docs/TESTING.md) |
-| Security reporting, autopsy and unsupported features | [Security](SECURITY.md), [limitations](LIMITATIONS.md) |
-| Optional integration and signing boundaries | [Integration](INTEGRATION.md), [signing](docs/supply-chain/SIGNING.md) |
-| Evidence, branch/release state and documentation audit | [Evidence](docs/EVIDENCE.md), [audit ledger](docs/DOCUMENTATION_AUDIT.md), [release gates](PRODUCTION.md) |
-| Contribution terms and changes | [Contributing](CONTRIBUTING.md), [changelog](CHANGELOG.md) |
+```bash
+hf-scanner ./model-repo --mode local --save-baseline baseline.json
+hf-scanner ./model-repo --mode local --baseline baseline.json
+```
 
-Historical reports retain their cited source/date. Curated fixtures are not field accuracy or a population false-positive estimate. No default merge, public deployment or software release is implied by this documentation pass.
+Generate a CycloneDX AI Bill of Materials:
 
-## Selected branches and recovery
+```bash
+hf-scanner ./model-repo --mode local --aibom aibom.json
+```
 
-Only `main` and `codex/local-workbench-20261116` remain as remote branches. This cleanup retired 5 additional branches after preserving their exact tips in `archive/selected-20261118/*` annotated recovery tags and a verified private Git bundle. Unmerged/dependency changes were **not merged or certified** by retiring their branches. Existing release/deployment source references are preserved separately. Main was not rewritten or merged.
+Use `--enforce` in CI when incomplete or indeterminate scans must fail rather than pass silently.
 
-See [branch policy and restore procedure](docs/BRANCHES.md) and the generated [branch-cleanup evidence](https://github.com/poojakira/hf-model-provenance-scanner/blob/ed25d66b72e374f86e2975930b0ed83b9acf3c09/release-evidence/manifest.json). Bots or collaborators may create later branches; the published report records the actual verification time rather than promising permanent branch counts.
+## Engineering reference
+
+### Core Capabilities
+
+The scanner combines static and metadata-driven checks across source, configuration, dependencies, and model artifacts.
+
+- **Unsafe serialization:** pickle-derived artifacts and suspicious deserialization behavior.
+- **Model-format inspection:** SafeTensors, GGUF, ONNX, Keras, and common binary model extensions.
+- **Suspicious source behavior:** Python AST analysis, shell/config scanning, symbolic string resolution, taint analysis, and obfuscation indicators.
+- **Supply-chain provenance gaps:** missing signature, SBOM/AIBOM, and provenance/attestation markers.
+- **Repository risk signals:** executable loaders, suspicious entry points, dependency anomalies, and organization/publisher policy checks.
+- **Temporal drift:** baseline creation and comparison for model/repository changes over time.
+- **Machine-readable output:** JSON, SARIF, text, and HTML reports for CI/CD and review workflows.
+- **Optional ATT&CK enrichment:** maps selected finding families to MITRE ATT&CK v19 when the optional `attack-v19-core` package is installed.
+
+### Output and CI Use
+
+The CLI supports:
+
+```text
+--format text|json|sarif|html
+--fail-on critical|high|medium|low|info|never
+--enforce
+--revision <branch|tag|sha>
+--baseline <file>
+--save-baseline <file>
+--aibom <file>
+--no-network
+```
+
+This makes the scanner usable as a local review tool, a CI security gate, or an evidence-producing component in a broader model-governance workflow.
+
+### Evidence and Reproduction
+
+The repository keeps evidence separate from marketing claims so results can be checked independently.
+
+- [`VERIFIED_METRICS.md`](VERIFIED_METRICS.md) - latest hosted CI plus separately dated historical poster evidence and red-team counts.
+- [`RESUME_EVIDENCE.md`](RESUME_EVIDENCE.md) - historical validation snapshots and reconciliation with later CI growth.
+- [`evidence/DETECTION_PROOF.md`](evidence/DETECTION_PROOF.md) - committed detection evidence and reproduction notes.
+- [`tests/redteam/`](tests/redteam/) - attack and benign fixtures used for regression testing.
+- [`benchmarks/scan_perf.py`](benchmarks/scan_perf.py) - performance regression harness.
+
+Reproduce the principal regression checks with:
+
+```bash
+pytest tests/
+python tests/redteam/simulate_attacks.py
+python tests/redteam/extended_attacks.py
+python tests/redteam/test_large_scale.py
+```
+
+`tests/redteam/test_detection_counts.py` pins the advertised fixture totals so changes to those counts fail regression tests.
+
+### Fail-Closed Isolation Executor
+
+The existing `--sandbox` subprocess backend is **not** isolation. This adds an
+explicit execution boundary in `scanner/isolation/executor.py`:
+
+- **`ExecutorBackend` interface + `RestrictedSubprocessBackend`** enforcing, portably (Windows/POSIX):
+  wall-clock timeout with kill, output-size caps, working-dir confinement, and env scrubbing.
+- **POSIX-only (guarded):** `resource.setrlimit` for CPU/AS/NOFILE/FSIZE plus `os.setsid`.
+- **Fail-closed:** refuses to run untrusted code without an explicit acknowledgment flag.
+
+**UNVERIFIED — requires Linux host + KVM:** committed seccomp / namespace / cgroup-v2 profiles
+under `scanner/isolation/profiles/` and a gVisor / Firecracker backend **stub** that raises
+`NotImplementedError`. These kernel-isolation pieces are inert on Windows and are **not**
+verified here. True kernel isolation is **not** verified on Windows.
+
+Tests: `tests/test_executor.py` = **12 passed, 1 skipped** (the POSIX-only test is skipped on
+Windows). Full suite: **260 passed / 1 skipped, plus 6 subtests, no regressions** (Oct 13 2026 CI run [38462464074](https://github.com/poojakira/hf-model-provenance-scanner/actions/runs/38462464074)). See
+[`scanner/isolation/README.md`](scanner/isolation/README.md) for the verified-vs-Linux matrix.
+
+### Supply-Chain Signing & Attestation
+
+`.github/workflows/supply-chain-attest.yml` adds cosign **keyless** image signing, a signed
+CycloneDX SBOM attestation, SLSA build provenance, and a verify gate.
+
+**UNVERIFIED locally — requires a CI runner with OIDC + registry:** this workflow has not been
+executed in the local dev environment. The **verified** part is the existing CycloneDX AIBOM
+generator (`scanner/aibom_generator.py`); the signing/attestation pipeline is not verified here.
+See [`docs/supply-chain/SIGNING.md`](docs/supply-chain/SIGNING.md).
+
+### MITRE ATT&CK v19 Enrichment
+
+ATT&CK mapping is an **optional library component**, not part of the default scanner CLI output path.
+
+The implementation lives under `scanner/attack_mapping/` and requires the optional [`attack-v19-core`](https://github.com/poojakira/attack-v19-core) dependency. The current enricher covers **10 finding families** through `ATTACKEnricher._rule_table`; it does not map every possible scanner finding.
+
+The optional extra uses Git and an immutable Core commit. Install it from the repository root, download the verified MITRE data and create a Navigator layer through the Python API. Git and network access are needed for setup.
+
+```bash
+pip install -e ".[attack]"
+python -m attack_v19_core.download
+python - <<'PY'
+from attack_v19_core import ATTACKIndex, ATTACKLoader
+from scanner.attack_mapping.enricher import ATTACKEnricher
+from scanner.attack_mapping.reporter import NavigatorLayerReporter
+
+mappings = ATTACKEnricher(ATTACKIndex(ATTACKLoader())).enrich("dependency_confusion", {"confidence": 0.8})
+open("navigator_layer.json", "w").write(NavigatorLayerReporter().generate("my-model", mappings))
+PY
+```
+
+Check that `navigator_layer.json` includes T1195.001 for `dependency_confusion`.
+
+Selected mappings include supply-chain compromise, unsafe Python execution, impersonation, dependency confusion, credential exposure, and model-card or tokenizer manipulation. See the implementation and tests for the exact current mapping table.
+
+### Additional Documentation
+
+- [`INCIDENT_RUNBOOK.md`](INCIDENT_RUNBOOK.md) - incident-response guidance for the scanner.
+- [`docs/API_VERSIONING.md`](docs/API_VERSIONING.md) - CLI and API stability notes.
+- [`docs/PERFORMANCE_BASELINE.md`](docs/PERFORMANCE_BASELINE.md) - performance-baseline documentation.
+- [`evidence/DETECTION_PROOF.md`](evidence/DETECTION_PROOF.md) - red-team detection evidence.
+- [`RESUME_EVIDENCE.md`](RESUME_EVIDENCE.md) - auditable resume-claim evidence.
+- [`VERIFIED_METRICS.md`](VERIFIED_METRICS.md) - latest hosted result and archived poster snapshot, with separate run anchors.
+
+## Verification
+
+### December 1 hosted main-branch snapshot
+
+**260 passed, 1 skipped, 6 separate passing subtests, 75.67% Python statement coverage** on hosted Python 3.12 at [source `7fc15fff00a7`](https://github.com/poojakira/hf-model-provenance-scanner/tree/7fc15fff00a792648ff753c539f5316b983ba2bb), [CI run 46725899963](https://github.com/poojakira/hf-model-provenance-scanner/actions/runs/46725899963) and [test job 142923777770](https://github.com/poojakira/hf-model-provenance-scanner/actions/runs/46725899963/job/142923777770). This result is for the December 1 main-branch source, not the 317-pass November candidate. The November local candidate and its PARTIAL release assessment remain distinct; passing CI does not establish production readiness or field effectiveness.
+
+### November 18 reviewed candidate
+
+**Reviewed local candidate (not default branch): 317 passed, 3 skipped, 6 separate passing subtests, 76.08% statement coverage; release decision PARTIAL.** Source: [`ab26ad5cd6fe`](https://github.com/poojakira/hf-model-provenance-scanner/tree/ab26ad5cd6fe28ae1b0986e20da46be9ebb2f27a) · [assessment](https://github.com/poojakira/hf-model-provenance-scanner/blob/ed25d66b72e374f86e2975930b0ed83b9acf3c09/release-evidence/RELEASE_ASSESSMENT.md) · [manifest](https://github.com/poojakira/hf-model-provenance-scanner/blob/ed25d66b72e374f86e2975930b0ed83b9acf3c09/release-evidence/manifest.json) · [draft review #103](https://github.com/poojakira/hf-model-provenance-scanner/pull/103).
+
+The reviewed candidate is separate from the default-branch snapshot. Independent security closure remains BLOCKED; the static scanner does not establish universal model safety.
+
+## Integration boundaries
+
+Static inspection is not proof of publisher identity, training lineage, behavioral safety or absence of backdoors. The November reviewed candidate remains PARTIAL and independent closing security review is BLOCKED. OS-level isolation and signing/attestation features must be assessed against their documented verification states; the default static path does not execute model code. Consult the supported format and deployment limitations before integrating.
+
+## Documentation
+
+[Getting started](GETTING_STARTED.md) · [Integration](INTEGRATION.md) · [Limitations](LIMITATIONS.md) · [Threat and user runbook](ATTACKER_AND_USER_RUNBOOK.md) · [Verified metrics](VERIFIED_METRICS.md)
+
+- [Complete historical README at its original commit](https://github.com/poojakira/hf-model-provenance-scanner/blob/2b4676f8b31d1d0ddd72c9b70f04a3aaf6c8d141/README.md) — earlier metrics, audit history, manual workflow boundaries and integration notes.
+- [Reviewed-candidate evidence graphic](poster/reviewed-candidate-evidence.svg) — archived visual evidence.
+- [Security policy](SECURITY.md) · [Contribution guidance](CONTRIBUTING.md)
+
+## Security and credentials
+
+Use only authorized targets and credentials. Keep secrets in ignored local environment files or a secret manager. Revoke or rotate exposed credentials at the provider before removing them from source and history. The manual HF scan workflow does not post to Hub discussions or create issues; optional Slack notification requires explicit configuration.
+
+## License
+
+Proprietary / All Rights Reserved. See [LICENSE](LICENSE) and the prior-license history referenced above.

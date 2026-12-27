@@ -55,6 +55,81 @@ def is_safetensors_file(file_path: str) -> bool:
     return file_path.lower().endswith(".safetensors")
 
 
+_BITS = {
+    "BOOL": 8,
+    "U8": 8,
+    "I8": 8,
+    "F8_E4M3": 8,
+    "F8_E5M2": 8,
+    "F8_E8M0": 8,
+    "I16": 16,
+    "U16": 16,
+    "F16": 16,
+    "BF16": 16,
+    "I32": 32,
+    "U32": 32,
+    "F32": 32,
+    "I64": 64,
+    "U64": 64,
+    "F64": 64,
+}
+
+
+def _unique_header(pairs: list[tuple]) -> dict:
+    obj = {}
+    for name, value in pairs:
+        if name in obj:
+            raise ValueError("Duplicate header field")
+        obj[name] = value
+    return obj
+
+
+def _layout_error(header: dict, size: int) -> str | None:
+    ranges = []
+    for name, item in header.items():
+        if name == "__metadata__":
+            if not isinstance(item, dict) or any(not isinstance(v, str) for v in item.values()):
+                return "Invalid tensor metadata"
+            continue
+        if not isinstance(item, dict):
+            return "Invalid tensor descriptor"
+        offsets, shape, dtype = item.get("data_offsets"), item.get("shape"), item.get("dtype")
+        if (
+            not isinstance(offsets, list)
+            or len(offsets) != 2
+            or any(type(i) is not int for i in offsets)
+        ):
+            return "Invalid tensor offsets"
+        start, end = offsets
+        if not 0 <= start <= end <= size:
+            return "Tensor range outside payload"
+        if (
+            not isinstance(shape, list)
+            or len(shape) > 128
+            or any(type(n) is not int or n < 0 or n >= 2**64 for n in shape)
+        ):
+            return "Invalid or unsupported tensor dimensions"
+        if not isinstance(dtype, str) or dtype not in _BITS:
+            return "Unsupported tensor element type"
+        bits = _BITS[dtype]
+        if 0 in shape:
+            bits = 0
+        else:
+            for n in shape:
+                bits *= n
+                if bits > size * 8:
+                    return "Tensor shape exceeds payload"
+        if bits != (end - start) * 8:
+            return "Tensor range does not match shape and element size"
+        ranges.append((start, end))
+    cursor = 0
+    for start, end in sorted(ranges):
+        if start != cursor:
+            return "Overlapping tensor ranges or unreferenced bytes"
+        cursor = end
+    return "Unreferenced payload bytes" if cursor != size else None
+
+
 def analyze_safetensors_file(file_path: str, data: bytes) -> list[Finding]:
     """
     Validate SafeTensors file structure and scan metadata for injections.
@@ -101,12 +176,16 @@ def analyze_safetensors_file(file_path: str, data: bytes) -> list[Finding]:
         )
         return findings
 
+    if header_size > MAX_REASONABLE_HEADER_SIZE:
+        findings.append(_make_finding("HFS-055", file_path, "Header exceeds inspection limit"))
+        return findings
+
     # Extract and parse JSON header
     header_bytes = data[SAFETENSORS_HEADER_SIZE_BYTES : SAFETENSORS_HEADER_SIZE_BYTES + header_size]
 
     try:
-        header_json = json.loads(header_bytes.decode("utf-8"))
-    except (json.JSONDecodeError, UnicodeDecodeError) as e:
+        header_json = json.loads(header_bytes.decode("utf-8"), object_pairs_hook=_unique_header)
+    except (ValueError, RecursionError) as e:
         findings.append(
             _make_finding("HFS-055", file_path, f"SafeTensors header is not valid JSON: {e}")
         )
@@ -145,14 +224,9 @@ def analyze_safetensors_file(file_path: str, data: bytes) -> list[Finding]:
                     )
                 )
 
-    # Verify tensor data region makes sense
-    expected_data_start = SAFETENSORS_HEADER_SIZE_BYTES + header_size
-    actual_remaining = len(data) - expected_data_start
-    if actual_remaining < 0:
-        findings.append(
-            _make_finding("HFS-055", file_path, "No tensor data region — file is header-only")
-        )
-
+    problem = _layout_error(header_json, len(data) - SAFETENSORS_HEADER_SIZE_BYTES - header_size)
+    if problem:
+        findings.append(_make_finding("HFS-055", file_path, problem))
     return findings
 
 

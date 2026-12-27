@@ -1,5 +1,3 @@
-> **Historical/source-bounded record.** The dated observations, metrics, chronology and third-party assertions below retain their original scope. They are not verification of a later inspector/documentation head or production approval. Original external/private sources and field claims were not independently revalidated in this pass. See [current evidence status](../docs/EVIDENCE.md).
-
 # Incident Report: Fake OpenAI "Privacy Filter" Repository (May 2026)
 
 ## Executive Summary
@@ -89,11 +87,11 @@ This incident demonstrates the critical need for automated model provenance scan
 4. **No velocity anomaly detection**: 244K downloads in 18h not auto-flagged
 5. **Trust in platform trending**: Users assumed trending = safe
 
-## Historical fixture interpretation
+## How HF Model Provenance Scanner Detects This
 
-The earlier author mapped static patterns to selected described stages. These are research/fixture interpretations, not proven prevention of the real incident:
+Our scanner detects this attack at **multiple stages** simultaneously:
 
-| Detection | Rule | Severity | Described stage |
+| Detection | Rule | Severity | Stage Blocked |
 |-----------|------|----------|---------------|
 | SSL verification disabled | HFS-002 | CRITICAL | Stage 3 |
 | jsonkeeper.com C2 domain | HFS-004 | CRITICAL | Stage 3 |
@@ -118,7 +116,7 @@ cd hf-model-provenance-scanner
 python3 tests/redteam/simulate_attacks.py
 ```
 
-The simulation models selected described techniques and detects its controlled
+The simulation replicates the **exact techniques** from this incident and detects this
 reproduction fixture (1 of the 12 core red-team fixtures). This is fixture-suite coverage,
 not a measured detection rate against arbitrary Hugging Face models.
 

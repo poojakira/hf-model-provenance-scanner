@@ -1,0 +1,103 @@
+"""Reviewer journey regression: artifact selection to risk-review decision.
+
+Pins the four outcomes documented in docs/PRODUCT.md, using committed local
+fixtures and no network:
+
+1. Clean supported artifact -> LOW, COMPLETE, exit 0 (not a proof of safety).
+2. Pickle with a dangerous callable -> HFS-050 critical, exit 1 under --enforce.
+3. Corrupt pickle -> INDETERMINATE, never reported clean.
+4. Artifact changed after a trusted baseline -> HFS-061 new-finding alert.
+"""
+
+from __future__ import annotations
+
+import json
+import shutil
+from pathlib import Path
+
+import pytest
+
+from scanner.cli import main
+
+FIXTURES = Path(__file__).resolve().parent / "fixtures"
+
+
+def _scan(target: Path, out: Path, *extra: str) -> tuple[int, dict]:
+    argv = [
+        str(target),
+        "-m",
+        "local",
+        "--no-network",
+        "--format",
+        "json",
+        "--output",
+        str(out),
+        *extra,
+    ]
+    try:
+        code = main(argv)
+    except SystemExit as exc:  # CLI may exit via SystemExit
+        code = exc.code
+    return int(code or 0), json.loads(out.read_text())
+
+
+def _repo(tmp_path: Path, name: str, files: dict[str, Path]) -> Path:
+    repo = tmp_path / name
+    repo.mkdir()
+    for dest, src in files.items():
+        shutil.copy(src, repo / dest)
+    return repo
+
+
+@pytest.fixture
+def safe_repo(tmp_path):
+    return _repo(
+        tmp_path,
+        "safe",
+        {
+            "model.safetensors": FIXTURES / "binary" / "safe_model.safetensors",
+            "config.json": FIXTURES / "benign" / "config.json",
+        },
+    )
+
+
+def test_clean_artifact_is_low_and_complete(safe_repo, tmp_path):
+    code, report = _scan(safe_repo, tmp_path / "r.json", "--enforce")
+    assert code == 0
+    assert report["completeness"] == "COMPLETE"
+    assert report["risk"]["level"] == "LOW"
+    assert report["findings"] == []
+
+
+def test_dangerous_pickle_blocks_with_cwe_502(tmp_path):
+    repo = _repo(
+        tmp_path, "mal", {"pytorch_model.bin": FIXTURES / "binary" / "malicious_os_system.pkl"}
+    )
+    code, report = _scan(repo, tmp_path / "r.json", "--enforce")
+    assert code == 1
+    (finding,) = [f for f in report["findings"] if f["rule_id"] == "HFS-050"]
+    assert finding["severity"] == "critical"
+    assert finding["cwe"] == "CWE-502"
+    assert "Do NOT load" in finding["remediation"]
+
+
+def test_corrupt_pickle_is_indeterminate_not_clean(tmp_path):
+    repo = _repo(
+        tmp_path, "corrupt", {"model.pkl": FIXTURES / "binary" / "corrupted_with_globals.pkl"}
+    )
+    code, report = _scan(repo, tmp_path / "r.json", "--enforce")
+    assert code == 1
+    assert report["completeness"] == "INDETERMINATE"
+    assert "HFS-096" in {f["rule_id"] for f in report["findings"]}
+
+
+def test_change_after_trusted_baseline_is_flagged(safe_repo, tmp_path):
+    baseline = tmp_path / "baseline.json"
+    code, _ = _scan(safe_repo, tmp_path / "first.json", "--save-baseline", str(baseline))
+    assert code == 0
+    shutil.copy(
+        FIXTURES / "binary" / "malicious_metadata.safetensors", safe_repo / "model.safetensors"
+    )
+    code, report = _scan(safe_repo, tmp_path / "second.json", "--baseline", str(baseline))
+    assert code == 1
+    assert "HFS-061" in {f["rule_id"] for f in report["findings"]}
