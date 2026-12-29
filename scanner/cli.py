@@ -682,8 +682,11 @@ def main(argv=None):
 
     result.risk = compute_risk(result)
 
-    # Save baseline if requested
-    if args.save_baseline:
+    # Baselines have no completeness field. Never promote incomplete evidence.
+    refused_baseline = bool(args.save_baseline) and result.completeness != Completeness.COMPLETE
+    if refused_baseline:
+        print(f"Baseline not saved: {result.completeness.value} inspection", file=sys.stderr)
+    elif args.save_baseline:
         baseline = create_baseline(result, all_file_hashes)
         save_baseline(baseline, args.save_baseline)
 
@@ -706,6 +709,7 @@ def main(argv=None):
             out_content = format_html(result)
         else:
             lines = [f"Risk: {result.risk.level} ({result.risk.score}/100)"]
+            lines.append(f"Completeness: {result.completeness.value}")
             for reason in result.risk.reasons:
                 lines.append(f"  - {reason}")
             lines.append("")
@@ -757,7 +761,7 @@ def main(argv=None):
                     file=sys.stderr,
                 )
 
-    return 1 if (severity_fail or enforce_fail) else 0
+    return 1 if (severity_fail or enforce_fail or refused_baseline) else 0
 
 
 if __name__ == "__main__":

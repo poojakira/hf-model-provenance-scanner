@@ -127,3 +127,34 @@ def test_current_risk_is_evaluated_before_drift(safe_repo, tmp_path):
         f["rule_id"] == "HFS-062" and "Risk score escalated" in f["evidence"]
         for f in report["findings"]
     )
+
+
+def test_incomplete_inspection_preserves_existing_baseline(tmp_path, capsys):
+    repo = _repo(
+        tmp_path, "corrupt", {"model.pkl": FIXTURES / "binary" / "corrupted_with_globals.pkl"}
+    )
+    baseline = tmp_path / "approved.json"
+    baseline.write_text("preserve", encoding="utf-8")
+    code, report = _scan(
+        repo, tmp_path / "r.json", "--fail-on", "never", "--save-baseline", str(baseline)
+    )
+    assert code == 1
+    assert report["completeness"] == "INDETERMINATE"
+    assert "Baseline not saved" in capsys.readouterr().err
+    assert baseline.read_text(encoding="utf-8") == "preserve"
+
+
+@pytest.mark.parametrize("fmt", ["text", "html", "sarif"])
+def test_incomplete_status_survives_export(tmp_path, fmt):
+    repo = _repo(
+        tmp_path, "corrupt", {"model.pkl": FIXTURES / "binary" / "corrupted_with_globals.pkl"}
+    )
+    output = tmp_path / "report"
+    args = [str(repo), "-m", "local", "--no-network", "--format", fmt, "--output", str(output)]
+    assert main([*args, "--enforce"]) == 1
+    body = output.read_text(encoding="utf-8")
+    if fmt == "sarif":
+        properties = json.loads(body)["runs"][0]["invocations"][0]["properties"]
+        assert properties["completeness"] == "INDETERMINATE"
+    else:
+        assert "Completeness: INDETERMINATE" in body

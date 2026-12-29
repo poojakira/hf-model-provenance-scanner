@@ -75,6 +75,7 @@ code {{ background: #e9ecef; padding: 0.1em 0.3em; border-radius: 3px; }}
 <div class="summary">
 <div class="summary-card">
 <strong style="color:{risk_color};font-size:1.5em">{result.risk.level}</strong>
+<p>Completeness: {result.completeness.value}</p>
 <p>Score: {result.risk.score}/100</p>
 <ul>{reasons_html}</ul>
 </div>

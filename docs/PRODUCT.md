@@ -65,16 +65,32 @@ Run `python -m pytest tests/test_reviewer_journey.py -q` to reproduce the four d
 
 | Item | Problem | State |
 | --- | --- | --- |
-| Reviewer-journey regression test and brief | Outcomes were documented without a pinned test | **Shipped (this change)** |
-| Working ATT&CK mapping instructions | Documented install and export commands failed | **Shipped (this change)** |
+| Reviewer-journey regression test and brief | Outcomes were documented without a pinned test | Implemented |
+| Working ATT&CK mapping instructions | Documented install and export commands failed | Implemented |
 | Resolvable `[attack]` extra | Git must be installed | Implemented using a direct immutable reference |
 | Independent closing security review | Required to move past PARTIAL | Blocked |
 | Benign-model false-positive benchmark | Fixture results are not a field rate | Planned |
 | Behavioral or backdoor analysis | n/a | Out of scope |
 
-## Proposed measures
+## Decision record · preserve uncertainty across handoffs
 
-Track median review completion time separately from processing latency by size and format. Measure the share of incomplete scans, supported formats exercised, time to investigate baseline changes and false positives on adjudicated benign artifacts. No field measurements are available here.
+A monitor operator can mistake an exit-zero scan for full inspection because the CLI defaults to a severity threshold. Changing every exit code would disrupt advisory pipelines. Instead, the [polling monitor](../scanner/monitor.py) requires explicit COMPLETE evidence, a risk object and a successful exit without errors before returning CLEAN. CLEAN requires an empty findings list. REVIEW means findings did not trip the configured threshold. HIT takes priority even for a partial result. SKIPPED needs manual review. Polling deduplicates by repository, so rerun the exact revision separately. [Monitor cases](../tests/test_monitor.py) cover missing status, failures and threshold precedence.
+
+The [CLI](../scanner/cli.py) refuses to save incomplete comparison baselines even with the severity gate disabled. Use different paths for the reviewed baseline, candidate baseline, reports and AIBOM. Restrict writes to approved copies. A complete scan can include a critical finding. Require human approval before promotion. For gating, require exit zero with `--enforce`, JSON COMPLETE and an explicit severity policy. A missing report blocks approval. SARIF invocation properties, text and HTML expose completeness. A result viewer may hide invocation properties. Keep the JSON decision alongside exported artifacts.
+
+## Proposed measurement and investment decision
+
+Before expanding format support, ask consenting ML reviewers to classify the four local cases blind, then observe their normal process on an approved benign corpus. Compare with their current [Hub checks](https://huggingface.co/docs/hub/security) on matched revisions where available. Repeat with a larger corpus only if the independent review closes. The trade-off is analyst time spent adjudicating findings against fewer unnecessary holds. Never upload private artifacts to run a comparison.
+
+The proposed product owner reviews these measures per pilot round, split by format and size. Baselines are **Not measured** and targets await a pilot. Record only case IDs, timestamps, status and adjudication. Keep incomplete and abandoned cases visible. A missed dangerous fixture blocks rollout regardless of speed.
+
+| Decision | Measure and source | Guardrail or limitation |
+| --- | --- | --- |
+| Simplify handoff | Median time from assignment to signed decision in review log | Report unresolved count separately |
+| Invest in parser coverage | Non-COMPLETE or missing reports / attempts in runner log | Separate infrastructure errors |
+| Tune rules | Incorrect flags / adjudicated flags in blinded review | Track unflagged harmful controls too |
+| Improve comparisons | Median minutes from drift alert to disposition in review log | Stratify by change type |
+| Improve instructions | Decisions matching independently adjudicated action / assigned cases | Fixture agreement cannot estimate field safety |
 
 ## December 25 fixture snapshot
 

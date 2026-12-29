@@ -155,7 +155,7 @@ def scan_one(repo_id: str, cfg: MonitorConfig) -> dict:
 
 
 def classify(report: dict) -> str:
-    """Bucket a scan report into HIT / CLEAN / SKIPPED.
+    """Bucket a scan report into HIT / REVIEW / CLEAN / SKIPPED.
 
     Real Hub traffic is mostly noise: half-created repos with no README (404),
     gated/private repos we can't read (401), training-run junk. A production
@@ -164,9 +164,16 @@ def classify(report: dict) -> str:
     this', which is different from 'we assessed it and it's fine'."""
     if report.get("exit_code") == 1:
         return "HIT"
-    if report.get("error") or "risk" not in report:
+    if (
+        report.get("exit_code") != 0
+        or report.get("error")
+        or not isinstance(report.get("risk"), dict)
+        or report.get("completeness") != "COMPLETE"
+    ):
         return "SKIPPED"
-    return "CLEAN"
+    if not isinstance(report.get("findings"), list):
+        return "SKIPPED"
+    return "REVIEW" if report["findings"] else "CLEAN"
 
 
 def _format_line(report: dict) -> str:
@@ -177,7 +184,9 @@ def _format_line(report: dict) -> str:
 
     if status == "SKIPPED":
         # Say WHY we skipped so the operator knows it wasn't a silent failure.
-        reason = report.get("error", "no readable content (empty/gated repo)")
+        reason = report.get("error") or (
+            f"exit={report.get('exit_code')} completeness={report.get('completeness', 'UNKNOWN')}"
+        )
         return f"[{ts}] SKIP  {repo_id} — {reason[:60]}"
 
     risk = report.get("risk", {})
@@ -186,6 +195,7 @@ def _format_line(report: dict) -> str:
     high = sum(1 for f in findings if f.get("severity") == "high")
     return (
         f"[{ts}] {status:<5} {repo_id} — "
+        f"completeness={report.get('completeness', 'UNKNOWN')} "
         f"risk={risk.get('level', '?')}({risk.get('score', 0)}/100) "
         f"crit={crit} high={high} "
         f"https://huggingface.co/{repo_id}"
