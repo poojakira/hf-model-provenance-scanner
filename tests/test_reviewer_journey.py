@@ -101,3 +101,29 @@ def test_change_after_trusted_baseline_is_flagged(safe_repo, tmp_path):
     code, report = _scan(safe_repo, tmp_path / "second.json", "--baseline", str(baseline))
     assert code == 1
     assert "HFS-061" in {f["rule_id"] for f in report["findings"]}
+
+
+@pytest.mark.parametrize("contents", [None, "{", "{}", "[]", '{"files": null}'])
+def test_requested_baseline_must_be_available(safe_repo, tmp_path, contents, capsys):
+    baseline = tmp_path / "missing_or_invalid.json"
+    if contents is not None:
+        baseline.write_text(contents, encoding="utf-8")
+    report = tmp_path / "review.json"
+    with pytest.raises(SystemExit) as exc:
+        main([str(safe_repo), "--no-network", "--baseline", str(baseline), "--output", str(report)])
+    assert exc.value.code == 2
+    assert "--baseline" in capsys.readouterr().err
+    assert not report.exists()
+
+
+def test_current_risk_is_evaluated_before_drift(safe_repo, tmp_path):
+    baseline = tmp_path / "trusted.json"
+    code, _ = _scan(safe_repo, tmp_path / "first.json", "--save-baseline", str(baseline))
+    assert code == 0
+    shutil.copy(FIXTURES / "binary" / "malicious_os_system.pkl", safe_repo / "weights.pkl")
+    code, report = _scan(safe_repo, tmp_path / "second.json", "--baseline", str(baseline))
+    assert code == 1
+    assert any(
+        f["rule_id"] == "HFS-062" and "Risk score escalated" in f["evidence"]
+        for f in report["findings"]
+    )

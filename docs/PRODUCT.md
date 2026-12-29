@@ -1,6 +1,8 @@
 # Product Brief: HF Model Provenance Scanner
 
-*Reviewed December 25, 2026 against `main` (`f7f29fd`). Independent product, not commercially released. Latest reviewed release assessment: **PARTIAL**; independent closing security review **BLOCKED**.*
+*Original fixture review on December 25, 2026 against `main` (`f7f29fd`). Independent product, not commercially released. Latest reviewed release assessment: **PARTIAL**; independent closing security review **BLOCKED**.*
+
+**Inspect artifacts before loading them.** Hold the rollout when a required comparison is unavailable, the scanner reports incomplete evidence or a new high-risk finding needs investigation.
 
 ## Problem
 
@@ -37,23 +39,23 @@ Intended users only. No external organization is known to use the scanner.
 | Unanalyzable or truncated streams | | Runtime behavior after loading |
 | Changes since a trusted baseline | | Model quality or bias |
 
-## Why non-executing inspection matters
+## Why the scanner separates inspection from approval
 
-The scanner never deserializes the model or imports its code. That lets a reviewer look at an untrusted artifact on a workstation or CI runner without giving it a chance to run.
+A platform reviewer needs a repeatable decision without giving an untrusted loader access to the runner. The scanner uses static inspection and supports a saved baseline for comparison. That sacrifices visibility into runtime behavior. A trusted publisher can still ship a changed model, and matching hashes establish byte equality only.
 
-## Finding during this review: ATT&CK mapping install path was broken
+1. [Remote discovery](../scanner/utils/hf_api.py) resolves revisions to commit IDs. The organization check supplies context, separate from artifact integrity. Restrict token scope and record the revision.
+2. [The CLI](../scanner/cli.py) routes inputs to format-specific checks. Local file limits constrain reads. Parser work runs in process, and the outer file limit alone cannot bound all memory used by expanded archives. Keep resource limits outside the scanner. Decline dynamic execution.
+3. [Temporal comparison](../scanner/analyzer/temporal_scanner.py) uses file hashes and findings from a separately trusted baseline. Previously, an unavailable baseline could leave a clean result unchanged and risk comparison used the initial score. The CLI now rejects missing or unparseable requested baselines with exit 2 and computes risk before comparing. A reviewer still has to establish the baseline's origin and relevance.
+4. Inspect the exit status and JSON completeness before using findings, SARIF or the generated AIBOM. Require the current report from the same run. These outputs cannot attest to publisher identity, model behavior or training lineage.
 
-- The README said `pip install -e ".[attack]"`. On the December 25 baseline this failed because `attack-v19-core` is not on PyPI (HTTP 404, December 25, 2026), so the extra has no distribution to resolve.
-- The former README's `python -m scanner.attack_mapping.reporter --output ...` command writes nothing, because the module has no CLI entry point.
-- Corrected in this change. The README now shows a pinned Git install and a short Python example. With that install, the four ATT&CK mapping tests pass.
-- This candidate resolves the extra from a fixed Git commit and tests the installed library with pinned data.
+Run `python -m pytest tests/test_reviewer_journey.py -q` to reproduce the four decisions and missing-baseline and risk-escalation controls. The [optional enrichment instructions](../README.md#mitre-attck-v19-enrichment) use the Git pin declared in [pyproject.toml](../pyproject.toml). Run `python -m pytest tests/test_attack_mapping.py -q` after provisioning Core and its verified data. A skipped module provides no integration evidence.
 
 ## Requirements
 
 | ID | Requirement | Status |
 | --- | --- | --- |
 | F1 | Inspect supported formats without executing them | Met: static analysis only |
-| F2 | Never report an unanalyzable artifact as clean | Met: INDETERMINATE (tested) |
+| F2 | Never report an unanalyzable artifact as clean | The truncated pickle fixture yields INDETERMINATE. Unverified formats still require review |
 | F3 | Detect change relative to a trusted baseline | Met: HFS-061 (tested) |
 | F4 | CI-friendly output and exit codes | Met: JSON, SARIF, HTML; `--fail-on`, `--enforce` |
 | F5 | Resolve remote revisions to immutable SHAs | Implemented; not exercised in this review (needs network) |
@@ -70,7 +72,11 @@ The scanner never deserializes the model or imports its code. That lets a review
 | Benign-model false-positive benchmark | Fixture results are not a field rate | Planned |
 | Behavioral or backdoor analysis | n/a | Out of scope |
 
-## Measures
+## Proposed measures
+
+Track median review completion time separately from processing latency by size and format. Measure the share of incomplete scans, supported formats exercised, time to investigate baseline changes and false positives on adjudicated benign artifacts. No field measurements are available here.
+
+## December 25 fixture snapshot
 
 | Measure | Value | Basis |
 | --- | --- | --- |

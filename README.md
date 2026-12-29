@@ -77,7 +77,7 @@ Write SARIF for CI or code-scanning workflows:
 hf-scanner ./model-repo --mode local --format sarif --output results.sarif
 ```
 
-Create a baseline and compare later revisions:
+Save a baseline outside the artifact directory after reviewing the input. Compare later revisions against that protected copy. A missing or unreadable requested baseline stops the scan with exit 2. A change requires investigation before approval.
 
 ```bash
 hf-scanner ./model-repo --mode local --save-baseline baseline.json
@@ -137,7 +137,9 @@ The repository keeps evidence separate from marketing claims so results can be c
 Reproduce the principal regression checks with:
 
 ```bash
-pytest tests/
+python -m pip install -e ".[dev,service,attack]"
+python -m attack_v19_core.download
+python -m pytest tests/
 python tests/redteam/simulate_attacks.py
 python tests/redteam/extended_attacks.py
 python tests/redteam/test_large_scale.py
@@ -145,20 +147,11 @@ python tests/redteam/test_large_scale.py
 
 `tests/redteam/test_detection_counts.py` pins the advertised fixture totals so changes to those counts fail regression tests.
 
-### Fail-Closed Isolation Executor
+### Static inspection and execution boundaries
 
-The existing `--sandbox` subprocess backend is **not** isolation. This adds an
-explicit execution boundary in `scanner/isolation/executor.py`:
+The [CLI](scanner/cli.py) rejects `--sandbox` before scanning. The [dynamic entry point](scanner/analyzer/sandbox_executor.py) refuses execution. Static parsers run in the scanner process, so give the worker its own resource limits and restrict its credentials.
 
-- **`ExecutorBackend` interface + `RestrictedSubprocessBackend`** enforcing, portably (Windows/POSIX):
-  wall-clock timeout with kill, output-size caps, working-dir confinement, and env scrubbing.
-- **POSIX-only (guarded):** `resource.setrlimit` for CPU/AS/NOFILE/FSIZE plus `os.setsid`.
-- **Fail-closed:** refuses to run untrusted code without an explicit acknowledgment flag.
-
-**UNVERIFIED — requires Linux host + KVM:** committed seccomp / namespace / cgroup-v2 profiles
-under `scanner/isolation/profiles/` and a gVisor / Firecracker backend **stub** that raises
-`NotImplementedError`. These kernel-isolation pieces are inert on Windows and are **not**
-verified here. True kernel isolation is **not** verified on Windows.
+The separate [executor library](scanner/isolation/executor.py) includes subprocess limits and a backend stub. Its tests do not establish kernel isolation or enable dynamic model analysis. The profiles under `scanner/isolation/profiles/` require separate deployment and validation.
 
 Tests: `tests/test_executor.py` = **12 passed, 1 skipped** (the POSIX-only test is skipped on
 Windows). Full suite: **260 passed / 1 skipped, plus 6 subtests, no regressions** (Oct 13 2026 CI run [38462464074](https://github.com/poojakira/hf-model-provenance-scanner/actions/runs/38462464074)). See
@@ -180,7 +173,7 @@ ATT&CK mapping is an **optional library component**, not part of the default sca
 
 The implementation lives under `scanner/attack_mapping/` and requires the optional [`attack-v19-core`](https://github.com/poojakira/attack-v19-core) dependency. The current enricher covers **10 finding families** through `ATTACKEnricher._rule_table`; it does not map every possible scanner finding.
 
-The optional extra uses Git and an immutable Core commit. Install it from the repository root, download the verified MITRE data and create a Navigator layer through the Python API. Git and network access are needed for setup.
+The optional extra installs Core from Git at `330875a2fc6692a7371c2497a55711d2a1bb571b`, as specified in [pyproject.toml](pyproject.toml). Install it from the repository root, download the verified MITRE data and create a Navigator layer through the Python API. Git and network access are needed for setup.
 
 ```bash
 pip install -e ".[attack]"

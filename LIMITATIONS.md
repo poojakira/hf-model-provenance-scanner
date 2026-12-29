@@ -61,24 +61,14 @@ truncated payload could otherwise slip through as a zero-finding scan.
 | bytes([...]).decode() | Custom codec implementations |
 | Reversed string construction | — |
 
-### Engine 4: Sandbox Execution (Multi-Environment)
-| Catches | Misses |
-|---|---|
-| ANY exec/eval/compile call at runtime | Code requiring specific Python packages to init |
-| ANY blocked module import (os, subprocess, socket...) | Payloads that take >30s to reach |
-| Environmental gating (platform checks, CI detection) | Attacks gated on specific hardware (GPU checks) |
-| Decorator/generator/metaclass execution flows | — |
-| DNS exfiltration attempts | — |
+### Dynamic analysis is disabled
 
-**Environment configurations tested per file:**
-1. Minimal (default)
-2. Windows-like (OS=Windows_NT, SYSTEMROOT, COMSPEC)
-3. CI-like (CI=true, GITHUB_ACTIONS=true)
+The CLI rejects `--sandbox`. A static report cannot establish which runtime paths execute under a particular operating system, device or account.
 
-### Engine 5: Binary Format Parsers
+### Engine 4: Binary Format Parsers
 | Format | What's Caught |
 |---|---|
-| Pickle (.pkl/.pt/.pth/.bin/.ckpt) | All REDUCE/BUILD/GLOBAL/STACK_GLOBAL calling dangerous functions. All 7 PickleScan bypasses. |
+| Pickle (.pkl/.pt/.pth/.bin/.ckpt) | Selected dangerous callable references, opcode patterns and malformed streams |
 | SafeTensors (.safetensors) | Metadata injection (URLs, scripts), oversized headers, malformed structure |
 | GGUF (.gguf) | Metadata shell injection, encoded commands, invalid format |
 | ONNX (.onnx) | Custom operators (native code loading), suspicious strings |
@@ -93,20 +83,20 @@ truncated payload could otherwise slip through as a zero-finding scan.
 | Malicious PyTorch fixture | 2.9MB | — | Historical local result | 1 CRITICAL | Fixture/local result only |
 | Malicious SafeTensors fixture | 1.9MB, 60 tensors | 60 | Historical local result | 2 HIGH | Fixture/local result only |
 
-## Known Limitations (Cannot Fix — Fundamental)
+## Known limitations
 
 | Limitation | Reason | Workaround |
 |---|---|---|
 | Pure social engineering | No scanner can stop humans voluntarily running commands | Use runtime sandbox policy |
 | Neural backdoors in weights | Requires inference-time behavioral testing | Different tool class needed |
-| Attacks gated on specific GPU/hardware | Sandbox can't emulate all hardware configs | Accept as residual risk |
-| Cross-file taint (malicious import from another package) | Would require whole-program analysis | Scan all files in repo together |
-| Payloads that take >30s to initialize | Sandbox timeout (configurable via `HF_SCANNER_SANDBOX_TIMEOUT`) | Increase timeout for thorough scans |
+| Attacks gated on specific GPU/hardware | Static inspection cannot observe device-specific runtime behavior | Accept as residual risk |
+| Cross-file taint (malicious import from another package) | Would require whole-program analysis | Review imports and dependencies separately |
+| Delayed behavior | The static path never runs the artifact | Require a separate behavioral review |
 
 ## What This Tool IS
 
-- A defensive static + dynamic analysis scanner
-- A provenance and identity verification engine
+- A defensive static scanner
+- A source of provenance and publisher signals for review
 - A CI/CD signal that can block deployments when wired into a policy gate
 - An evidence helper for SBOM/provenance-oriented review workflows
 

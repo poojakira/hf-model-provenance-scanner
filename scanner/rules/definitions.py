@@ -421,7 +421,7 @@ RULES: dict[str, Rule] = {
         "temporal-new-critical-finding",
         Severity.CRITICAL,
         "New critical/high security finding appeared since the last trusted baseline scan",
-        "Block deployment. The repository has been modified to introduce malicious content after initial trust was established (possible rug-pull attack).",
+        "Hold deployment and review the new findings against the trusted baseline. Confirm the reason for the change before approving it.",
         "CWE-506",
         ["temporal", "rug-pull"],
     ),
