@@ -515,6 +515,15 @@ def main(argv=None):
             "backends did not provide a verified isolation boundary"
         )
 
+    baseline = None
+    if args.baseline is not None:
+        try:
+            baseline = load_baseline(args.baseline) if args.baseline else None
+        except (AttributeError, TypeError, ValueError, RecursionError):
+            parser.error("--baseline must be a valid scanner baseline")
+        if baseline is None:
+            parser.error("--baseline is missing, unreadable or invalid")
+
     out_format = args.format or ("text" if sys.stdout.isatty() else "json")
     mode = "local" if args.no_network else args.mode
     is_local_dir = os.path.isdir(args.target)
@@ -570,11 +579,11 @@ def main(argv=None):
         result.findings.extend(verify_sbom_artifacts(sboms, artifacts))
 
         # Temporal analysis: compare with baseline if provided
-        if args.baseline:
-            baseline = load_baseline(args.baseline)
-            if baseline:
-                temporal_findings = compare_with_baseline(baseline, result, all_file_hashes)
-                result.findings.extend(temporal_findings)
+        if baseline is not None:
+            # Evaluate the current evidence before adding temporal findings.
+            result.risk = compute_risk(result)
+            temporal_findings = compare_with_baseline(baseline, result, all_file_hashes)
+            result.findings.extend(temporal_findings)
 
         # Runtime Protection Mode (v0.3) — Real-time behavioral monitoring
         if getattr(args, "protect", False):

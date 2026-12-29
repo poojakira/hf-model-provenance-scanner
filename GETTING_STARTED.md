@@ -271,7 +271,7 @@ When you run the scanner, it does this in order:
 5. **Computes a risk score** (0-100) based on all findings
 6. **Reports results** in your chosen format
 
-Total scan time for a typical model repo: **under 1 second** (without sandbox).
+Scan time varies with file size, format and network access. Measure it on your own inputs before setting a CI timeout.
 
 ---
 
