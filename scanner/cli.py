@@ -515,6 +515,25 @@ def main(argv=None):
             "backends did not provide a verified isolation boundary"
         )
 
+    # A refused baseline update must not be bypassed by another output writer.
+    # Treat the local filesystem as stable for the duration of the command.
+    paths = {}
+    for flag in ("baseline", "save_baseline", "output", "aibom"):
+        path = getattr(args, flag)
+        if not path:
+            continue
+        canonical = os.path.normcase(os.path.realpath(path))
+        for other, previous in paths.items():
+            try:
+                same_file = os.path.samefile(path, previous)
+            except FileNotFoundError:
+                same_file = False
+            except OSError:
+                parser.error("Unable to verify distinct report and baseline paths")
+            if canonical == os.path.normcase(os.path.realpath(previous)) or same_file:
+                parser.error(f"--{flag.replace('_', '-')} and --{other} require distinct paths")
+        paths[flag.replace("_", "-")] = path
+
     baseline = None
     if args.baseline is not None:
         try:

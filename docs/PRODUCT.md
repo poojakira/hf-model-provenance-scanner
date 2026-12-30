@@ -104,3 +104,7 @@ The proposed product owner reviews these measures per pilot round, split by form
 ## Feedback
 
 Open an issue. Do not upload private model files or tokens. Report vulnerabilities privately as described in [SECURITY.md](../SECURITY.md).
+
+### Protect the review record
+
+Use distinct files for the trusted baseline, proposed replacement, scan report and AI bill of materials. The CLI checks resolved destinations and existing file identities before scanning. Keep these paths in a controlled directory. Concurrent filesystem changes are outside that check. The monitor’s flagged-only feed can omit REVIEW and SKIPPED results. Inspect the full scan record and arrange a fresh scan after resolving incomplete evidence.

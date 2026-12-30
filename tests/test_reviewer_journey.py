@@ -158,3 +158,23 @@ def test_incomplete_status_survives_export(tmp_path, fmt):
         assert properties["completeness"] == "INDETERMINATE"
     else:
         assert "Completeness: INDETERMINATE" in body
+
+
+@pytest.mark.parametrize("baseline_flag", ["--baseline", "--save-baseline"])
+@pytest.mark.parametrize("writer", ["--output", "--aibom"])
+@pytest.mark.parametrize("alias", ["same", "hardlink", "symlink"])
+def test_report_cannot_replace_baseline(safe_repo, tmp_path, baseline_flag, writer, alias, capsys):
+    trusted = tmp_path / "trusted.json"
+    trusted.write_bytes(b"preserve before any write")
+    target = tmp_path / "alias.json"
+    if alias == "hardlink":
+        target.hardlink_to(trusted)
+    elif alias == "symlink":
+        target.symlink_to(trusted)
+    else:
+        target = trusted
+    with pytest.raises(SystemExit) as exc:
+        main([str(safe_repo), "--no-network", baseline_flag, str(trusted), writer, str(target)])
+    assert exc.value.code == 2
+    assert "require distinct paths" in capsys.readouterr().err
+    assert trusted.read_bytes() == b"preserve before any write"
