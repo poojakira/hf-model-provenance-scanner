@@ -29,9 +29,25 @@ class TestClassify(unittest.TestCase):
         }
         self.assertEqual(classify(report), "HIT")
 
-    def test_clean_when_exit_0_and_has_risk(self):
+    def test_incomplete_exit_zero_is_never_clean(self):
+        for status in ("PARTIAL", "INDETERMINATE", "UNKNOWN", None):
+            with self.subTest(status=status):
+                report = {"exit_code": 0, "risk": {"level": "HIGH"}, "error": None, "findings": []}
+                if status:
+                    report["completeness"] = status
+                self.assertEqual(classify(report), "SKIPPED")
+                self.assertIn(status or "UNKNOWN", monitor._format_line(report))
+                report["exit_code"] = 1
+                self.assertEqual(classify(report), "HIT")
+
+    def test_clean_requires_complete_exit_zero_with_risk(self):
         report = {"exit_code": 0, "risk": {"level": "LOW", "score": 0}, "findings": []}
+        report["completeness"] = "COMPLETE"
         self.assertEqual(classify(report), "CLEAN")
+        report["findings"] = [{"severity": "high"}]
+        self.assertEqual(classify(report), "REVIEW")
+        report["exit_code"] = 2
+        self.assertEqual(classify(report), "SKIPPED")
 
     def test_skipped_on_error(self):
         report = {"exit_code": 2, "error": "HTTP 404"}
@@ -91,6 +107,7 @@ class TestWatchLoop(unittest.TestCase):
 
     def test_clean_repo_does_not_escalate(self):
         clean_report = {"exit_code": 0, "risk": {"level": "LOW", "score": 0}, "findings": []}
+        clean_report["completeness"] = "COMPLETE"
         fired = []
         with (
             mock.patch.object(monitor, "fetch_newest", return_value=["good-org/legit-model"]),

@@ -515,6 +515,25 @@ def main(argv=None):
             "backends did not provide a verified isolation boundary"
         )
 
+    # A refused baseline update must not be bypassed by another output writer.
+    # Treat the local filesystem as stable for the duration of the command.
+    paths = {}
+    for flag in ("baseline", "save_baseline", "output", "aibom", "runtime_policy"):
+        path = getattr(args, flag)
+        if not path:
+            continue
+        canonical = os.path.normcase(os.path.realpath(path))
+        for other, previous in paths.items():
+            try:
+                same_file = os.path.samefile(path, previous)
+            except FileNotFoundError:
+                same_file = False
+            except OSError:
+                parser.error("Unable to verify distinct report and baseline paths")
+            if canonical == os.path.normcase(os.path.realpath(previous)) or same_file:
+                parser.error(f"--{flag.replace('_', '-')} and --{other} require distinct paths")
+        paths[flag.replace("_", "-")] = path
+
     baseline = None
     if args.baseline is not None:
         try:
@@ -682,8 +701,11 @@ def main(argv=None):
 
     result.risk = compute_risk(result)
 
-    # Save baseline if requested
-    if args.save_baseline:
+    # Baselines have no completeness field. Never promote incomplete evidence.
+    refused_baseline = bool(args.save_baseline) and result.completeness != Completeness.COMPLETE
+    if refused_baseline:
+        print(f"Baseline not saved: {result.completeness.value} inspection", file=sys.stderr)
+    elif args.save_baseline:
         baseline = create_baseline(result, all_file_hashes)
         save_baseline(baseline, args.save_baseline)
 
@@ -706,6 +728,7 @@ def main(argv=None):
             out_content = format_html(result)
         else:
             lines = [f"Risk: {result.risk.level} ({result.risk.score}/100)"]
+            lines.append(f"Completeness: {result.completeness.value}")
             for reason in result.risk.reasons:
                 lines.append(f"  - {reason}")
             lines.append("")
@@ -757,7 +780,7 @@ def main(argv=None):
                     file=sys.stderr,
                 )
 
-    return 1 if (severity_fail or enforce_fail) else 0
+    return 1 if (severity_fail or enforce_fail or refused_baseline) else 0
 
 
 if __name__ == "__main__":

@@ -2,9 +2,9 @@
 
 # HF Model Provenance Scanner
 
-**Inspect the AI model supply chain before loading the model.**
+**High performance is not high assurance.** Before loading an unfamiliar model, an ML engineer needs to know which files were inspected and why a security reviewer might stop adoption. Inspect supported artifacts without running their loaders. Hold on incomplete evidence, reject dangerous serialization and investigate changes against an approved baseline.
 
-Model artifacts are software supply-chain inputs. This scanner makes supported repository files, serialization formats, loader code, dependencies and provenance indicators inspectable through a non-executing static analysis path. It combines structured binary parsing with code analysis and temporal comparison to produce findings for engineering review and CI.
+[![Controlled model adoption decisions across four local fixtures](docs/adoption.svg)](docs/PRODUCT.md)
 
 **Product brief:** [docs/PRODUCT.md](docs/PRODUCT.md) covers the reviewer journey from artifact to decision, which risks are in and out of scope, and the roadmap. A clean scan is not proof that a model is safe. Status: release assessment PARTIAL; independent closing review BLOCKED.
 
@@ -62,7 +62,7 @@ python -m pip install -e .
 Scan a local directory:
 
 ```bash
-hf-scanner ./model-repo --mode local
+hf-scanner ./model-repo --mode local --enforce
 ```
 
 Scan a Hugging Face repository:
@@ -77,7 +77,7 @@ Write SARIF for CI or code-scanning workflows:
 hf-scanner ./model-repo --mode local --format sarif --output results.sarif
 ```
 
-Save a baseline outside the artifact directory after reviewing the input. Compare later revisions against that protected copy. A missing or unreadable requested baseline stops the scan with exit 2. A change requires investigation before approval.
+A complete scan may still contain findings. Save a baseline outside the artifact directory after reviewing the input. Compare later revisions against that protected copy. A missing or unreadable requested baseline stops the scan with exit 2. A change requires investigation before approval.
 
 ```bash
 hf-scanner ./model-repo --mode local --save-baseline baseline.json

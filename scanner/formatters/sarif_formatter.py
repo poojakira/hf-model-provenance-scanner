@@ -22,7 +22,7 @@ def json_to_sarif(result: ScanResult) -> dict:
             "id": rule.id,
             "name": rule.name,
             "shortDescription": {"text": rule.description},
-            "helpUri": f"https://github.com/hf-scanner/rules#{rule.id}",
+            "helpUri": "https://github.com/poojakira/hf-model-provenance-scanner/blob/main/scanner/rules/definitions.py",
             "properties": {
                 "tags": rule.tags,
             },
@@ -67,7 +67,7 @@ def json_to_sarif(result: ScanResult) -> dict:
                     "driver": {
                         "name": "hf-scanner",
                         "version": result.scanner_version,
-                        "informationUri": "https://github.com/hf-scanner",
+                        "informationUri": "https://github.com/poojakira/hf-model-provenance-scanner",
                         "rules": rules,
                     }
                 },
@@ -78,6 +78,7 @@ def json_to_sarif(result: ScanResult) -> dict:
                         "properties": {
                             "scanTarget": result.scan_target,
                             "scanMode": result.scan_mode,
+                            "completeness": result.completeness.value,
                             "filesScanned": result.files_scanned,
                             "filesSkipped": result.files_skipped,
                             "scanDurationSeconds": result.scan_duration_seconds,
