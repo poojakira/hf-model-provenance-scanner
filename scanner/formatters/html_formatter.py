@@ -1,5 +1,7 @@
 """HTML report formatter for scan results."""
 
+from html import escape
+
 from scanner.models import ScanResult, Severity
 
 
@@ -39,23 +41,14 @@ def format_html(result: ScanResult) -> str:
             f"</tr>"
         )
 
-    risk_color = _severity_color(
-        Severity.CRITICAL
-        if result.risk.score >= 70
-        else Severity.HIGH
-        if result.risk.score >= 40
-        else Severity.MEDIUM
-        if result.risk.score >= 20
-        else Severity.LOW
-    )
-
-    reasons_html = "".join(f"<li>{r}</li>" for r in result.risk.reasons)
+    risk_color = _severity_color(Severity.__members__.get(result.risk.level.upper(), Severity.INFO))
+    reasons_html = "".join(f"<li>{escape(r)}</li>" for r in result.risk.reasons)
 
     html = f"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>HF Scanner Report - {result.scan_target}</title>
+<title>HF Scanner Report - {escape(result.scan_target)}</title>
 <style>
 body {{ font-family: -apple-system, BlinkMacSystemFont, sans-serif; margin: 2em; }}
 table {{ border-collapse: collapse; width: 100%; margin-top: 1em; }}
@@ -68,7 +61,7 @@ code {{ background: #e9ecef; padding: 0.1em 0.3em; border-radius: 3px; }}
 </head>
 <body>
 <h1>HF Model Provenance Scanner Report</h1>
-<p><strong>Target:</strong> {result.scan_target} | <strong>Mode:</strong> {result.scan_mode} | <strong>Version:</strong> {result.scanner_version}</p>
+<p><strong>Target:</strong> {escape(result.scan_target)} | <strong>Mode:</strong> {result.scan_mode} | <strong>Version:</strong> {result.scanner_version}</p>
 <p><strong>Duration:</strong> {result.scan_duration_seconds:.2f}s | <strong>Files scanned:</strong> {result.files_scanned} | <strong>Skipped:</strong> {result.files_skipped}</p>
 
 <h2>Risk Assessment</h2>
@@ -96,7 +89,7 @@ code {{ background: #e9ecef; padding: 0.1em 0.3em; border-radius: 3px; }}
 </tbody>
 </table>
 
-{f'<p class="error"><strong>Error:</strong> {result.error}</p>' if result.error else ""}
+{f'<p class="error"><strong>Error:</strong> {escape(result.error)}</p>' if result.error else ""}
 </body>
 </html>"""
     return html

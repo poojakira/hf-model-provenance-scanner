@@ -178,16 +178,13 @@ def import_scanner():
 
     def scan_file(path: str):
         p = _Path(path)
-        try:
-            data = p.read_bytes()
-        except OSError:
-            return []
-        if is_pickle_file(p):
+        data = p.read_bytes()
+        if is_pickle_file(str(p)):
             return analyze_pickle_file(str(p), data)
-        if is_safetensors_file(p):
+        if is_safetensors_file(str(p)):
             return analyze_safetensors_file(str(p), data)
         if p.suffix.lower() in (".json", ".yaml", ".yml", ".toml"):
-            return analyze_config_file(str(p), data)
+            return analyze_config_file(str(p), data.decode("utf-8"))
         return []
 
     return scan_file
@@ -260,7 +257,7 @@ def run_benchmark(fixtures_dir: Path, output_path: Path | None = None) -> dict:
 
     # --- Performance assertion ---
     p95 = stats["latency_ms"]["p95"]
-    passed = p95 <= P95_THRESHOLD_MS
+    passed = p95 <= P95_THRESHOLD_MS and all(row["success"] for row in file_results)
 
     results = {
         "benchmark": "hf-scanner-scan-performance",

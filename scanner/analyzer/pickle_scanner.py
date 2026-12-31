@@ -805,6 +805,15 @@ def _scan_pytorch_zip(file_path: str, data: bytes) -> list[Finding]:
 
     try:
         with zipfile.ZipFile(io.BytesIO(data), "r") as zf:
+            members = zf.infolist()
+            # Bound advertised expansion before decompression. Duplicate names
+            # make path-based lookups ambiguous even when the bytes differ.
+            if (
+                len(members) > 10000
+                or sum(item.file_size for item in members) > 256 * 1024 * 1024
+                or len(set(zf.namelist())) != len(members)
+            ):
+                return [_make_finding("HFS-096", file_path, "Ambiguous or oversized ZIP")]
             for name in zf.namelist():
                 lower_name = name.lower()
                 # CVE-2025-10155: File extension mismatch - .bin with pickle content
@@ -825,8 +834,8 @@ def _scan_pytorch_zip(file_path: str, data: bytes) -> list[Finding]:
                                 )
                             )
                     except Exception:
-                        logger.debug(
-                            "Skipping malformed nested pickle metadata during best-effort scan"
+                        findings.append(
+                            _make_finding("HFS-096", file_path, "Unreadable ZIP member")
                         )
 
                 # CVE-2025-10156: ZIP CRC bypass - bad CRC but PyTorch ignores it
@@ -851,8 +860,8 @@ def _scan_pytorch_zip(file_path: str, data: bytes) -> list[Finding]:
                             )
                         )
                     except Exception:
-                        logger.debug(
-                            "Skipping malformed nested pickle metadata during best-effort scan"
+                        findings.append(
+                            _make_finding("HFS-096", file_path, "Unreadable ZIP member")
                         )
 
                 # PyTorch stores pickled data in data.pkl or similar
@@ -868,11 +877,11 @@ def _scan_pytorch_zip(file_path: str, data: bytes) -> list[Finding]:
                             f.evidence = f"[ZIP:{name}] {f.evidence}"
                         findings.extend(inner_findings)
                     except Exception:
-                        logger.debug(
-                            "Skipping malformed nested pickle metadata during best-effort scan"
+                        findings.append(
+                            _make_finding("HFS-096", file_path, "Unreadable ZIP member")
                         )
     except Exception:
-        # Not a valid ZIP - might be raw pickle with PK in content
+        findings.append(_make_finding("HFS-096", file_path, "Invalid ZIP structure"))
         scanner = PickleScanner(file_path, data)
         findings.extend(scanner.scan())
 

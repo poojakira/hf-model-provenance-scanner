@@ -1421,4 +1421,6 @@ def get_rule(rule_id: str) -> Rule:
 # elevated to INDETERMINATE (never COMPLETE / CLEAN). This closes the
 # "corrupt/truncated pickle -> silent clean" gap: an unanalyzable stream is
 # treated as unknown-risk, not safe.
-INDETERMINATE_RULE_IDS: frozenset[str] = frozenset({"HFS-096", "HFS-055"})
+INDETERMINATE_RULE_IDS: frozenset[str] = frozenset(
+    {"HFS-055", "HFS-057", "HFS-058", "HFS-075", "HFS-096"}
+)

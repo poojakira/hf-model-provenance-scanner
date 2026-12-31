@@ -518,7 +518,7 @@ def main(argv=None):
     # A refused baseline update must not be bypassed by another output writer.
     # Treat the local filesystem as stable for the duration of the command.
     paths = {}
-    for flag in ("baseline", "save_baseline", "output", "aibom"):
+    for flag in ("baseline", "save_baseline", "output", "aibom", "runtime_policy"):
         path = getattr(args, flag)
         if not path:
             continue

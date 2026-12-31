@@ -129,16 +129,12 @@ def _read_gguf_value(data: bytes, pos: int, value_type: int) -> tuple:
         pos += 4
         count = struct.unpack_from("<Q", data, pos)[0]
         pos += 8
-        if count > 1_000_000:
-            raise ValueError(f"Array too large: {count}")
+        if count > 100 or elem_type == GGUF_TYPE_ARRAY:
+            raise ValueError(f"Unsupported or oversized array: {count}")
         elements = []
-        for _ in range(min(count, 100)):  # Scan first 100 elements max
+        for _ in range(count):
             val, pos = _read_gguf_value(data, pos, elem_type)
             elements.append(val)
-        # Skip remaining elements
-        if count > 100:
-            for _ in range(count - 100):
-                _, pos = _read_gguf_value(data, pos, elem_type)
         return elements, pos
     else:
         raise ValueError(f"Unknown GGUF type: {value_type}")
@@ -178,7 +174,7 @@ def analyze_gguf_file(file_path: str, data: bytes) -> list[Finding]:
 
     kv_count = struct.unpack_from("<Q", data, 16)[0]
 
-    if kv_count > 100_000:
+    if kv_count > 10_000:
         findings.append(
             _make_finding(
                 "HFS-057",
@@ -193,13 +189,13 @@ def analyze_gguf_file(file_path: str, data: bytes) -> list[Finding]:
     metadata_strings: list[tuple[str, str]] = []
 
     try:
-        for _ in range(min(kv_count, 10_000)):
+        for _ in range(kv_count):
             # Read key
             key, pos = _read_gguf_string(data, pos)
 
             # Read value type
             if pos + 4 > len(data):
-                break
+                raise ValueError("Truncated GGUF type")
             value_type = struct.unpack_from("<I", data, pos)[0]
             pos += 4
 

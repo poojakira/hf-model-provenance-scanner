@@ -117,3 +117,23 @@ Dynamic execution is disabled. `--sandbox` returns a nonzero error rather
 than running untrusted code in a regular subprocess or a runsc convenience
 mode with host filesystem visibility. Static scanning cannot guarantee that
 an artifact is safe to load or execute.
+
+### Release decision for ambiguous artifacts
+
+Hold promotion if a header cannot be trusted, a ZIP has duplicate member names,
+or local traversal fails. The CLI treats GGUF structural failures, oversized
+SafeTensors headers and ONNX structural warnings as indeterminate. This
+conservative choice can delay review of legitimate metadata. Request a smaller
+export or an independent format check before accepting the artifact.
+
+The pickle ZIP path rejects more than 10,000 members or more than 256 MiB of
+declared expansion after reading the directory. These checks do not bound total
+process memory or CPU. Use an isolated worker with resource limits and a stable,
+read-only input snapshot. Keep all output paths outside that snapshot. Require
+successful execution, complete inspection and a separate severity decision.
+An inventory entry alone cannot establish safety or exploitability.
+
+GGUF review stops for more than 10,000 metadata entries, nested arrays or
+arrays over 100 elements. This includes some legitimate tokenizer exports.
+Large metadata values fully read in a valid SafeTensors header can still
+raise a review warning without making inspection incomplete.

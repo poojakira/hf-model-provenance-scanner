@@ -161,7 +161,7 @@ def test_incomplete_status_survives_export(tmp_path, fmt):
 
 
 @pytest.mark.parametrize("baseline_flag", ["--baseline", "--save-baseline"])
-@pytest.mark.parametrize("writer", ["--output", "--aibom"])
+@pytest.mark.parametrize("writer", ["--output", "--aibom", "--runtime-policy"])
 @pytest.mark.parametrize("alias", ["same", "hardlink", "symlink"])
 def test_report_cannot_replace_baseline(safe_repo, tmp_path, baseline_flag, writer, alias, capsys):
     trusted = tmp_path / "trusted.json"
@@ -178,3 +178,65 @@ def test_report_cannot_replace_baseline(safe_repo, tmp_path, baseline_flag, writ
     assert exc.value.code == 2
     assert "require distinct paths" in capsys.readouterr().err
     assert trusted.read_bytes() == b"preserve before any write"
+
+
+def test_failed_stat_stops_promotion(safe_repo, tmp_path, monkeypatch):
+    def unavailable(path):
+        raise PermissionError("metadata unavailable")
+
+    monkeypatch.setattr("scanner.utils.file_filter.os.path.getsize", unavailable)
+    baseline = tmp_path / "new.json"
+    assert main([str(safe_repo), "--no-network", "--save-baseline", str(baseline)]) == 2
+    assert not baseline.exists()
+
+
+def test_html_escapes_target_and_error():
+    from scanner.formatters.html_formatter import format_html
+    from scanner.models import ScanResult
+
+    result = ScanResult("<target>", "local", "test")
+    result.error = "<error>"
+    report = format_html(result)
+    assert "&lt;target&gt;" in report
+    assert "&lt;error&gt;" in report
+
+
+def test_duplicate_members_indeterminate():
+    import io
+    import zipfile
+
+    from scanner.analyzer.pickle_scanner import analyze_pickle_file
+
+    archive = io.BytesIO()
+    with zipfile.ZipFile(archive, "w") as stream:
+        stream.writestr("data.pkl", b"first")
+        with pytest.warns(UserWarning):
+            stream.writestr("data.pkl", b"second")
+    findings = analyze_pickle_file("model.pt", archive.getvalue())
+    assert any(f.rule_id == "HFS-096" for f in findings)
+
+
+@pytest.mark.parametrize("artifact", ["malformed.gguf", "malformed.safetensors"])
+def test_uninspectable_header_stops_release(tmp_path, artifact):
+    baseline = tmp_path / "baseline.json"
+    code, report = _scan(
+        FIXTURES / "binary" / artifact,
+        tmp_path / "report.json",
+        "--enforce",
+        "--save-baseline",
+        str(baseline),
+    )
+    assert code != 0
+    assert report["completeness"] == "INDETERMINATE"
+    assert not baseline.exists()
+
+
+@pytest.mark.parametrize("count", [1, 10001])
+def test_unread_metadata_is_indeterminate(tmp_path, count):
+    import struct
+
+    target = tmp_path / "short.gguf"
+    target.write_bytes(struct.pack("<4sIQQQ", b"GGUF", 3, 0, count, 1) + b"x")
+    code, report = _scan(target, tmp_path / "r.json", "--enforce")
+    assert code != 0
+    assert report["completeness"] == "INDETERMINATE"

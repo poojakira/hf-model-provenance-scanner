@@ -13,14 +13,19 @@ def walk_files(root: str, max_size_kb: int = 512) -> Generator[tuple[str, bool],
     Files larger than max_size_kb are yielded with is_oversized=True.
     """
     max_bytes = max_size_kb * 1024
-    for dirpath, dirnames, filenames in os.walk(root):
+
+    def abort(error: OSError) -> None:
+        raise error
+
+    for dirpath, dirnames, filenames in os.walk(root, onerror=abort):
         # Prune skip directories in-place
         dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
+        for directory in dirnames:
+            path = os.path.join(dirpath, directory)
+            if os.path.islink(path):
+                raise OSError(f"Cannot inspect directory link: {path}")
         for filename in filenames:
             file_path = os.path.join(dirpath, filename)
-            try:
-                size = os.path.getsize(file_path)
-            except OSError:
-                continue
+            size = os.path.getsize(file_path)
             is_oversized = size > max_bytes
             yield (file_path, is_oversized)

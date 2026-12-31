@@ -60,6 +60,9 @@ def generate_aibom(
                 {"name": "ai:repository_age_hours", "value": f"{result.org_check.age_hours:.1f}"}
             )
 
+    bom["metadata"].setdefault("properties", []).append(
+        {"name": "scanner:completeness", "value": result.completeness.value}
+    )
     return bom
 
 
@@ -131,9 +134,7 @@ def _build_vulnerabilities(result: ScanResult) -> list:
                 }
             ],
             "analysis": {
-                "state": "exploitable"
-                if finding.severity.value in ("critical", "high")
-                else "in_triage",
+                "state": "in_triage",
             },
         }
         if finding.cwe:
